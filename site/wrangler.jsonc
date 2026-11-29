@@ -24,6 +24,9 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "pdf-editor-stats", "database_id": "8d17301c-9ffe-4701-906e-1ed4cac2159b", "migrations_dir": "worker" }
   ],
+  // live review rooms (messages passed on, nothing kept) and signature requests (encrypted PDFs, 14 days): worker/live.js
+  "durable_objects": { "bindings": [ { "name": "REVIEW", "class_name": "ReviewRoom" }, { "name": "SIGN", "class_name": "SignBox" } ] },
+  "migrations": [ { "tag": "v1-live", "new_sqlite_classes": ["ReviewRoom", "SignBox"] } ],
   "vars": { "LANGS": "en,fr,es,pt,de,nl,it,pl,ar,he,zh,ja", "REDIRECT_OLD": "1", "FORCE_HTTPS": "1", "PUBLIC_MIN": "1" },
   "observability": { "enabled": false }
 }

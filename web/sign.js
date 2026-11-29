@@ -67,8 +67,8 @@
   const bytesOf = (canvas) => new Promise((res) => canvas.toBlob(async (b) => res({ blob: b, bytes: new Uint8Array(await b.arrayBuffer()) }), "image/png"));
 
   /* ---------------------------------------------------------------- the window */
-  SIGN.open = async () => {
-    if (!S.doc) return;
+  /** The signature window: -> {blob, w, h} (a transparent PNG), or null. o: {title, ok, name} */
+  SIGN.pick = async (o = {}) => {
     const list = saved();
     const v = await new Promise((resolve) => {
       const body = `
@@ -80,7 +80,7 @@
         <div class="sig-pane" data-pane="upload" hidden><p class="small">${esc(t("A photo or scan of your signature on white paper: the paper is made transparent."))}</p><input class="sig-file" type="file" accept="image/*"><div class="sig-preview up"></div></div>
         <div class="sig-ink">${Object.entries(INKS).map(([c, n], i) => `<label class="check"><input type="radio" name="ink" value="${c}"${i ? "" : " checked"}> <span class="sw" data-c="${c}"></span> ${esc(t(n))}</label>`).join("")}
           <label class="check sig-remember"><input type="checkbox" class="sig-keep" checked> <span>${esc(t("Remember it in this browser"))}</span></label></div>`;
-      TOOLS.ask("signDlg", t("Sign"), body, t("Place the signature")).then((r) => resolve(r && { ...r, ...SIGN._pick() }));
+      TOOLS.ask("signDlg", o.title || t("Sign"), body, o.ok || t("Place the signature")).then((r) => resolve(r && { ...r, ...SIGN._pick() }));
       const d = TOOLS.open;
       for (const sw of d.querySelectorAll(".sw")) sw.style.background = sw.dataset.c;
       const ink = () => d.querySelector('input[name="ink"]:checked').value;
@@ -107,6 +107,7 @@
       d.querySelector(".sig-clear").onclick = () => { ctx.clearRect(0, 0, pad.width, pad.height); drawn = false; };
       // typing: live preview in the handwriting font
       const nameIn = d.querySelector(".sig-name"), prev = d.querySelector('[data-pane="type"] .sig-preview');
+      if (o.name) nameIn.value = o.name;
       const refresh = async () => { prev.textContent = ""; const n = nameIn.value.trim(); if (!n) return; const c = await typed(n, ink()); if (c && nameIn.value.trim() === n) { c.className = "sig-canvas"; prev.appendChild(c); } };
       nameIn.addEventListener("input", refresh);
       for (const r of d.querySelectorAll('input[name="ink"]')) r.addEventListener("change", refresh);
@@ -131,6 +132,13 @@
       ({ blob } = await bytesOf(canvas)); w = canvas.width; h = canvas.height;
       if (v.keep) { const url = canvas.toDataURL("image/png"); if (url.length < 400000) keep([{ png: url, time: Date.now() }, ...saved().filter((s) => s.png !== url)]); }
     }
+    return { blob, w, h };
+  };
+  SIGN.open = async () => {
+    if (!S.doc) return;
+    const sig = await SIGN.pick();
+    if (!sig) return;
+    const { blob, w, h } = sig;
     // placed like an image: a click (or drag) on the page, then moved and resized, then added once
     S.image = { blob, w, h, name: t("Signature"), signature: true };
     setTool("image");

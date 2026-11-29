@@ -12,7 +12,7 @@
 
   /* ---------------------------------------------------------------- saving what a tool makes */
   const TYPES = { pdf: ["application/pdf", "PDF document"], zip: ["application/zip", "ZIP archive"], docx: ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "Word document"],
-    txt: ["text/plain", "Text"], png: ["image/png", "PNG image"], jpg: ["image/jpeg", "JPEG image"] };
+    txt: ["text/plain", "Text"], csv: ["text/csv", "CSV file"], xlsx: ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Excel workbook"], png: ["image/png", "PNG image"], jpg: ["image/jpeg", "JPEG image"] };
   /** A new file: Chrome and Edge ask where to save it; other browsers download it. */
   TOOLS.saveOut = async (bytes, name) => {
     const ext = name.split(".").pop().toLowerCase(), [mime, label] = TYPES[ext] || ["application/octet-stream", "File"];
@@ -272,10 +272,17 @@
     ["numbers", "Page numbers", "Number every page", I('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M10 17h4M12 14v6"/>')],
     ["watermark", "Watermark", "A word across every page", I('<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/>')],
     ["reduce", "Reduce file size", "Compress photos and scans", I('<path d="M8 3v6H3M16 3v6h5M8 21v-6H3M16 21v-6h5"/>')],
+    ["merge", "Merge PDFs", "Several PDFs into one, in the order you choose", I('<path d="M6 3v6a6 6 0 0 0 6 6 6 6 0 0 1 6 6M18 3v6a6 6 0 0 1-6 6"/>')],
+    ["compare", "Compare revisions", "Overlay or side by side: red removed, green new", I('<rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M5.5 9h3M15.5 9h3M15.5 13h3"/>')],
+    ["comments", "Comments", "Every markup with replies and statuses; export to Excel", I('<path d="M4 5h16v10H8l-4 4z"/><path d="M8 9h8M8 12h5"/>')],
+    ["review", "Review together, live", "Share a link: everyone's markups appear on everyone's screen", I('<circle cx="8" cy="9" r="3"/><circle cx="17" cy="10" r="2.5"/><path d="M2.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5M13.5 18c.6-2 2-3 3.5-3s3 1 3.5 3"/>')],
+    ["esign", "Request a signature", "Send a link: your client signs online", I('<path d="M3 17c3-6 5-6 6-3s2 3 4-1 3-4 4 0"/><path d="M14 4h7v7M21 4l-8 8"/>')],
   ];
   const RUN = {
     sign: () => window.SIGN && SIGN.open(), redact: () => window.REDACT && REDACT.start(), ocr: () => window.OCR && OCR.open(),
     split, convert, protect, numbers, watermark, reduce: () => window.REDUCE && REDUCE.open(),
+    merge: () => window.MERGE && MERGE.open(), compare: () => window.COMPARE && COMPARE.start(), comments: () => window.COMMENTS && COMMENTS.show(),
+    review: () => window.COLLAB && COLLAB.start(), esign: () => window.ESIGN && ESIGN.start(),
   };
   TOOLS.run = (k) => { if (S.doc && RUN[k]) { window.PDFE_STATS && PDFE_STATS.event("tool_used", { tool: k }); return RUN[k](); } };
 

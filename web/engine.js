@@ -673,6 +673,254 @@ export function flattenTextStamps(pdf) {
   return true;
 }
 
+/* ------------------------------------------------------------------ markups (review annotations)
+ * The editor keeps markups (clouds, arrows, shapes, text boxes, notes, measurements, with their
+ * comments, replies and statuses) as a plain list beside the PDF, so they can be drawn, moved and
+ * shared live without touching the page content. They are written as standard PDF annotations on
+ * save (Acrobat, Bluebeam, Preview and others show them), and read back from them when a PDF opens.
+ * A markup: {id, page, type, pts:[[x,y]...], strokes?, color, fill, width, opacity, text, size,
+ *            author, created, modified, status, replies:[{id, author, date, text}], scale?}
+ * Coordinates are those of the editor: points from the page's top-left corner. */
+const MK_SUBTYPES = new Set(["Square", "Circle", "Line", "PolyLine", "Polygon", "Ink", "FreeText", "Text"]);
+const MK_STATES = { accepted: "Accepted", rejected: "Rejected", cancelled: "Cancelled", completed: "Completed" };
+const MK_SUBJ = { rect: "Rectangle", ellipse: "Ellipse", cloud: "Cloud", cloudpoly: "Cloud", line: "Line", arrow: "Arrow", polyline: "Polyline",
+  polygon: "Polygon", ink: "Pen", text: "Text box", note: "Note", length: "Length", area: "Area", perimeter: "Perimeter" };
+function toHex(c) {
+  if (!c || !c.length) return null;
+  let r, g, b;
+  if (c.length === 1) r = g = b = c[0];
+  else if (c.length === 3) [r, g, b] = c;
+  else if (c.length === 4) { const k = c[3]; r = (1 - c[0]) * (1 - k); g = (1 - c[1]) * (1 - k); b = (1 - c[2]) * (1 - k); }
+  else return null;
+  return "#" + [r, g, b].map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, "0")).join("");
+}
+function fromHex(h) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(h || "");
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+const mkId = () => "qm" + Math.random().toString(36).slice(2, 12);
+const isoOf = (d) => { try { return d && !isNaN(d.getTime()) ? d.toISOString() : null; } catch (e) { return null; } };
+const objStr = (o, k) => { try { const v = o.get(k); return v && v.isString() ? v.asString() : null; } catch (e) { return null; } };
+const objName = (o, k) => { try { const v = o.get(k); return v && v.isName() ? v.asName() : null; } catch (e) { return null; } };
+const objNum = (o) => { try { return o.isIndirect() ? o.asIndirect() : -1; } catch (e) { return -1; } };
+/** The scale of a Measure dictionary: {f: real units per point, unit, label}. */
+function readMeasure(m) {
+  try {
+    if (!m || !m.isDictionary()) return null;
+    const x = m.get("X"), f0 = x && x.isArray() && x.length ? x.get(0) : null;
+    if (!f0 || !f0.isDictionary()) return null;
+    const f = f0.get("C").asNumber(), unit = f0.get("U").isString() ? f0.get("U").asString() : "";
+    return f > 0 && isFinite(f) ? { f, unit: unit.trim() || "pt", label: objStr(m, "R") || "" } : null;
+  } catch (e) { return null; }
+}
+function writeMeasure(doc, sc) {
+  const fmt = (u, c) => { const d = doc.newDictionary(); d.put("Type", doc.newName("NumberFormat")); d.put("U", doc.newString(u)); d.put("C", c); d.put("D", 100); return d; };
+  const m = doc.newDictionary();
+  m.put("Type", doc.newName("Measure")); m.put("Subtype", doc.newName("RL"));
+  m.put("R", doc.newString(sc.label || `1 pt = ${+(sc.f.toPrecision(6))} ${sc.unit}`));
+  const arr = (u, c) => { const a = doc.newArray(); a.push(fmt(u, c)); return a; };
+  m.put("X", arr(sc.unit, sc.f)); m.put("D", arr(sc.unit, 1)); m.put("A", arr(sc.unit + "²", 1));
+  return m;
+}
+
+/** Read the markups of a PDF and take them off its pages. -> {markups, scales: {page: scale}, any} */
+export function takeMarkups(pdf) {
+  const out = [], scales = {};
+  let any = false;
+  const n = pdf.countPages();
+  for (let p = 0; p < n; p++) {
+    let page;
+    try { page = pdf.loadPage(p); } catch (e) { continue; }
+    const pobj = page.getObject();
+    const b = page.getBounds(), ox = b[0], oy = b[1];
+    const P = (q) => [rd(q[0] - ox), rd(q[1] - oy)];
+    try {                                                  // the page's scale (drawings exported from CAD often carry one)
+      const vp = pobj.get("VP");
+      if (vp && vp.isArray()) for (let k = 0; k < vp.length && !scales[p]; k++) { const sc = readMeasure(vp.get(k).get("Measure")); if (sc) scales[p] = sc; }
+    } catch (e) {}
+    let annots;
+    try { annots = page.getAnnotations(); } catch (e) { continue; }
+    if (!annots.length) continue;
+    const byNum = new Map(), taken = new Set(), later = [];
+    for (const a of annots) {
+      let type, o;
+      try { type = a.getType(); o = a.getObject(); } catch (e) { continue; }
+      if (!MK_SUBTYPES.has(type)) continue;
+      const num = objNum(o);
+      if (type === "Text" && o.get("IRT") && !o.get("IRT").isNull()) { later.push(a); continue; }   // a reply or a status
+      if (type === "FreeText" && objStr(o, "Subj") === "Measurement label") { taken.add(num); continue; }   // drawn again from its measurement
+      try {
+        const it = objName(o, "IT") || "";
+        const cloudy = a.hasBorderEffect() && /^C/.test(String(a.getBorderEffect()));
+        const m = { id: objStr(o, "NM") || mkId(), page: p, author: a.getAuthor() || "", text: a.getContents() || "",
+          created: isoOf(a.getCreationDate()), modified: isoOf(a.getModificationDate()), status: "open", replies: [],
+          color: toHex(a.getColor()) || "#e5322d", width: 1.5, opacity: 1, fill: null };
+        try { m.width = a.hasBorder() ? a.getBorderWidth() : 1.5; } catch (e) {}
+        try { m.opacity = a.getOpacity(); } catch (e) {}
+        try { if (a.hasInteriorColor()) m.fill = toHex(a.getInteriorColor()); } catch (e) {}
+        const sc = readMeasure(o.get("Measure"));
+        if (type === "Square" || type === "Circle") {
+          let r = a.getRect();
+          const rdf = o.get("RD");
+          if (rdf && rdf.isArray() && rdf.length === 4) r = [r[0] + rdf.get(0).asNumber(), r[1] + rdf.get(1).asNumber(), r[2] - rdf.get(2).asNumber(), r[3] - rdf.get(3).asNumber()];
+          m.type = type === "Circle" ? "ellipse" : cloudy ? "cloud" : "rect";
+          m.pts = [P([r[0], r[1]]), P([r[2], r[3]])];
+        } else if (type === "Line") {
+          const [l0, l1] = a.getLine();
+          const ends = a.getLineEndingStyles ? a.getLineEndingStyles() : {};
+          const arrow = /Arrow/.test(String(ends.end || ends[1] || "")) || /Arrow/.test(String(ends.start || ends[0] || ""));
+          m.type = it === "LineDimension" || sc ? "length" : arrow ? "arrow" : "line";
+          m.pts = [P(l0), P(l1)];
+        } else if (type === "PolyLine" || type === "Polygon") {
+          const v = a.getVertices();
+          m.pts = v.map(P);
+          m.type = type === "PolyLine" ? (it === "PolyLineDimension" || sc ? "perimeter" : "polyline")
+            : it === "PolygonDimension" || sc ? "area" : cloudy ? "cloudpoly" : "polygon";
+        } else if (type === "Ink") {
+          m.type = "ink";
+          m.strokes = a.getInkList().map((st) => st.map(P));
+          const all = m.strokes.flat();
+          if (!all.length) continue;
+          m.pts = [[Math.min(...all.map((q) => q[0])), Math.min(...all.map((q) => q[1]))], [Math.max(...all.map((q) => q[0])), Math.max(...all.map((q) => q[1]))]];
+        } else if (type === "FreeText") {
+          const r = a.getRect();
+          m.type = "text";
+          m.pts = [P([r[0], r[1]]), P([r[2], r[3]])];
+          try { const da = a.getDefaultAppearance(); m.size = da.size || 12; m.color = toHex(da.color) || "#000000"; } catch (e) { m.size = 12; m.color = "#000000"; }
+          m.fill = toHex(a.getColor());
+        } else {                                             // Text: a sticky note
+          const r = a.getRect();
+          m.type = "note";
+          m.pts = [P([r[0], r[1]])];
+          m.color = toHex(a.getColor()) || "#f5b301";
+        }
+        if (sc) { m.scale = sc; if (!scales[p]) scales[p] = sc; }
+        if (m.type === "length" || m.type === "area" || m.type === "perimeter") {   // the caption is the value; what follows it is the comment
+          const lines = String(m.text).split(/\r?\n/);
+          m.label = lines[0].trim();                       // kept: saved again as it is unless the editor recomputes it
+          m.text = lines.slice(1).join("\n").trim();
+        }
+        out.push(m); byNum.set(num, m); taken.add(num);
+      } catch (e) { /* an unusual annotation stays on the page as it is */ }
+    }
+    for (const a of later) {
+      try {
+        const o = a.getObject(), parent = byNum.get(objNum(o.get("IRT")));
+        if (!parent) continue;
+        const model = objName(o, "StateModel"), state = objName(o, "State");
+        const date = isoOf(a.getModificationDate()) || isoOf(a.getCreationDate());
+        if (model === "Review" && state) {
+          const k = Object.keys(MK_STATES).find((x) => MK_STATES[x] === state) || "open";
+          if (!parent._sd || (date && date > parent._sd)) { parent.status = k; parent._sd = date || ""; }
+        } else parent.replies.push({ id: objStr(o, "NM") || mkId(), author: a.getAuthor() || "", date, text: a.getContents() || "" });
+        taken.add(objNum(o));
+      } catch (e) {}
+    }
+    if (!taken.size) continue;
+    any = true;
+    const arr = pobj.get("Annots"), keep = pdf.newArray();
+    for (let k = 0; k < arr.length; k++) {
+      const o = arr.get(k);
+      let par = -1;
+      try { const pp = o.get("Parent"); if (pp && !pp.isNull()) par = objNum(pp); } catch (e) {}
+      if (taken.has(objNum(o)) || (objName(o, "Subtype") === "Popup" && taken.has(par))) continue;
+      keep.push(o);
+    }
+    if (keep.length) pobj.put("Annots", keep); else pobj.delete("Annots");
+  }
+  for (const m of out) { delete m._sd; m.replies.sort((x, y) => String(x.date).localeCompare(String(y.date))); }
+  return { markups: out, scales, any };
+}
+
+/** Write markups on the pages of doc (a copy being saved) as standard annotations. */
+export function writeMarkups(doc, list, scales = {}) {
+  const pages = new Map();
+  const pageOf = (p) => { if (!pages.has(p)) { const pg = doc.loadPage(p); const b = pg.getBounds(); pages.set(p, { pg, ox: b[0], oy: b[1] }); } return pages.get(p); };
+  const n = doc.countPages();
+  for (const [p, sc] of Object.entries(scales || {})) {
+    if (!sc || !sc.user || !(+p < n)) continue;             // a scale set in the editor: the page's viewport carries it
+    const { pg } = pageOf(+p), b = pg.getBounds();
+    const vp = doc.newDictionary(), bb = doc.newArray();
+    for (const v of [0, 0, b[2] - b[0], b[3] - b[1]]) bb.push(v);
+    vp.put("Type", doc.newName("Viewport")); vp.put("BBox", bb); vp.put("Measure", writeMeasure(doc, sc));
+    const arr = doc.newArray(); arr.push(vp);
+    pg.getObject().put("VP", arr);
+  }
+  for (const m of list || []) {
+    if (!m || !(m.page >= 0 && m.page < n) || !Array.isArray(m.pts) || !m.pts.length) continue;
+    const { pg, ox, oy } = pageOf(m.page);
+    const T = (q) => [q[0] + ox, q[1] + oy];
+    const R = () => { const [a, c] = m.pts; return [Math.min(a[0], c[0]) + ox, Math.min(a[1], c[1]) + oy, Math.max(a[0], c[0]) + ox, Math.max(a[1], c[1]) + oy]; };
+    const sub = { rect: "Square", cloud: "Square", ellipse: "Circle", line: "Line", arrow: "Line", length: "Line", polyline: "PolyLine", perimeter: "PolyLine",
+      polygon: "Polygon", cloudpoly: "Polygon", area: "Polygon", ink: "Ink", text: "FreeText", note: "Text" }[m.type];
+    if (!sub) continue;
+    try {
+      const a = pg.createAnnotation(sub), o = a.getObject();
+      const color = fromHex(m.color) || [0.9, 0.2, 0.18];
+      const measure = m.type === "length" || m.type === "area" || m.type === "perimeter";
+      if (sub === "Square" || sub === "Circle") a.setRect(R());
+      else if (sub === "Line") a.setLine(T(m.pts[0]), T(m.pts[1] || m.pts[0]));
+      else if (sub === "PolyLine" || sub === "Polygon") a.setVertices(m.pts.map(T));
+      else if (sub === "Ink") a.setInkList((m.strokes && m.strokes.length ? m.strokes : [m.pts]).map((st) => st.map(T)));
+      else if (sub === "FreeText") a.setRect(R());
+      else { const q = T(m.pts[0]); a.setRect([q[0], q[1], q[0] + 20, q[1] + 20]); a.setIcon("Comment"); }
+      if (sub === "FreeText") {
+        a.setDefaultAppearance("Helv", Math.max(4, Math.min(144, +m.size || 12)), color);
+        if (m.fill) a.setColor(fromHex(m.fill));
+      } else {
+        a.setColor(color);
+        if (sub !== "Text") a.setBorderWidth(Math.max(0.25, Math.min(40, +m.width || 1.5)));
+      }
+      if (m.fill && (sub === "Square" || sub === "Circle" || sub === "Polygon")) a.setInteriorColor(fromHex(m.fill));
+      if (m.type === "cloud" || m.type === "cloudpoly") { a.setBorderEffect("Cloudy"); a.setBorderEffectIntensity(1); }
+      if (m.type === "arrow") a.setLineEndingStyles("None", "OpenArrow");
+      if (m.type === "length") a.setLineEndingStyles("Butt", "Butt");
+      if (m.opacity != null && m.opacity < 1) a.setOpacity(Math.max(0.05, +m.opacity));
+      if (measure) {
+        o.put("IT", doc.newName(m.type === "length" ? "LineDimension" : m.type === "area" ? "PolygonDimension" : "PolyLineDimension"));
+        const sc = m.scale || scales[m.page];
+        if (sc && sc.f > 0) o.put("Measure", writeMeasure(doc, sc));
+      }
+      const caption = measure ? [m.label || "", m.text || ""].filter(Boolean).join("\n") : m.text || "";
+      a.setContents(caption);
+      if (m.type === "length") a.setLineCaption(true);
+      if (m.author) a.setAuthor(String(m.author));
+      try { if (m.created) a.setCreationDate(new Date(m.created)); if (m.modified || m.created) a.setModificationDate(new Date(m.modified || m.created)); } catch (e) {}
+      o.put("NM", doc.newString(String(m.id || mkId())));
+      o.put("Subj", doc.newString(MK_SUBJ[m.type] || m.type));
+      a.update();
+      if ((m.type === "area" || m.type === "perimeter") && m.label) {     // polygons show no caption: the value as a text box at the centre
+        const xs = m.pts.map((q) => q[0]), ys = m.pts.map((q) => q[1]);
+        const cx = (Math.min(...xs) + Math.max(...xs)) / 2 + ox, cy = (Math.min(...ys) + Math.max(...ys)) / 2 + oy;
+        const fs = 10, w = String(m.label).length * fs * 0.6 + 8;
+        const lb = pg.createAnnotation("FreeText");
+        lb.setRect([cx - w / 2, cy - fs * 0.8, cx + w / 2, cy + fs * 0.8]);
+        lb.setDefaultAppearance("Helv", fs, color); lb.setQuadding(1); lb.setContents(String(m.label));
+        lb.getObject().put("Subj", doc.newString("Measurement label")); lb.getObject().put("NM", doc.newString(String(m.id) + "-label"));
+        lb.setFlags(4 | 128);                                  // printed, locked
+        lb.update();
+      }
+      const reply = (text, author, date, id) => {
+        const q = T(m.pts[0]), r = pg.createAnnotation("Text"), ro = r.getObject();
+        r.setRect([q[0], q[1], q[0] + 20, q[1] + 20]);
+        r.setContents(String(text || "")); if (author) r.setAuthor(String(author));
+        try { if (date) { r.setCreationDate(new Date(date)); r.setModificationDate(new Date(date)); } } catch (e) {}
+        ro.put("IRT", o); ro.put("NM", doc.newString(String(id || mkId())));
+        r.setFlags(2 | 4);                                     // hidden on the page: viewers show it in the thread of its markup
+        r.update();
+        return ro;
+      };
+      for (const rp of m.replies || []) reply(rp.text, rp.author, rp.date, rp.id);
+      if (m.status && MK_STATES[m.status]) {
+        const ro = reply(`${MK_STATES[m.status]}`, m.statusBy || m.author, m.statusDate || m.modified || m.created, null);
+        ro.put("StateModel", doc.newName("Review")); ro.put("State", doc.newName(MK_STATES[m.status]));
+      }
+    } catch (e) { /* one markup that cannot be written does not stop the others */ }
+  }
+}
+
 /* ------------------------------------------------------------------ the engine */
 
 export class Engine {
@@ -712,6 +960,13 @@ export class Engine {
         pdf = mupdf.Document.openDocument(merged, "application/pdf").asPDF();
       }
     } catch (e) { /* left as they are: the page is still shown as it is */ }
+    // markups (clouds, arrows, notes, measurements...) leave the pages and become the editor's list; they are
+    // written back as annotations on save
+    let marks = { markups: [], scales: {} };
+    try {
+      marks = takeMarkups(pdf);
+      if (marks.any) pdf = mupdf.Document.openDocument(pdf.saveToBuffer("regenerate-id=no").asUint8Array().slice(), "application/pdf").asPDF();
+    } catch (e) { marks = { markups: [], scales: {} }; }
     // check the new document fully before it replaces the open one (a broken PDF must not
     // leave the editor half-switched: OWASP A10)
     let fileId = null;                       // the original file ID, put back on every save
@@ -720,6 +975,7 @@ export class Engine {
       if (id && id.isArray() && id.length === 2) fileId = [id.get(0).asByteString().slice(), id.get(1).asByteString().slice()];
     } catch (e) {}
     const next = { name: name || "document.pdf", doc: pdf, version: head ? head[1] : null, fileId, tokens: [], undo: [], redo: [], fontRefs: new Map(),
+                   markups: marks.markups, scales: marks.scales,
                    embCache: new Map(), textCache: new Map() };
     let n;
     try {
@@ -728,7 +984,7 @@ export class Engine {
       for (let i = 0; i < n; i++) next.tokens.push(this._tok());
       const prev = this.s;
       this.s = next;
-      try { return this.info(); }
+      try { return { ...this.info(), markups: next.markups, scales: next.scales }; }
       catch (e) { this.s = prev; throw e; }
     } catch (e) {
       if (e instanceof EditError) throw e;
@@ -748,7 +1004,7 @@ export class Engine {
       const rot = p.getObject().getInheritable("Rotate");
       pages.push({ w: b[2] - b[0], h: b[3] - b[1], rotation: rot && !rot.isNull() ? ((rot.asNumber() % 360) + 360) % 360 : 0, v: s.tokens[i] });
     }
-    return { name: s.name, pages, canUndo: s.undo.length > 0, canRedo: s.redo.length > 0 };
+    return { name: s.name, pages, canUndo: s.undo.length > 0, canRedo: s.redo.length > 0, step: s.steps || 0 };
   }
 
   _snapshot() {
@@ -758,6 +1014,7 @@ export class Engine {
 
   _checkpoint() {
     const s = this.s;
+    s.steps = (s.steps || 0) + 1;                // each change made (undo and redo do not count): the page's history follows it
     s.undo.push(this._snapshot());
     s.lastRedo = s.redo.slice();             // kept in case the change turns out to be empty
     s.redo.length = 0;
@@ -772,6 +1029,7 @@ export class Engine {
     const s = this.s;
     if (!s.undo.length) return;
     s.undo.pop();
+    s.steps = (s.steps || 1) - 1;
     s.redo = s.lastRedo || [];
     s.lastRedo = null;
   }
@@ -1969,8 +2227,18 @@ export class Engine {
     const map = s.doc.newGraftMap();
     const n = src.countPages();
     for (let i = 0; i < n; i++) { map.graftPage(-1, src, i); s.tokens.push(this._tok()); }
+    // the markups of the added pages join the editor's list, like those of a PDF that is opened
+    let newMarkups = [], newScales = {};
+    try {
+      const tk = takeMarkups(s.doc);
+      if (tk.any || Object.keys(tk.scales).length) {
+        if (tk.any) this._reload(s.doc.saveToBuffer("regenerate-id=no").asUint8Array().slice());
+        newMarkups = tk.markups; s.markups.push(...newMarkups);
+        for (const [p, v] of Object.entries(tk.scales)) if (!s.scales[p]) { s.scales[p] = v; newScales[p] = v; }
+      }
+    } catch (e) {}
     await this._changed([]);
-    return { ...this.info(), added: n };
+    return { ...this.info(), added: n, newMarkups, newScales };
   }
 
   /** Final, compact PDF: fonts added by the editor are subset to the characters used. */
@@ -2186,11 +2454,16 @@ export class Engine {
    *            bbox (the line), ins:[bbox] (the new or changed words), del:[{x, y0, y1, text}] (where words went missing)}
    *   added:   lines only in this PDF: {text, bbox};  removed: lines only in the other PDF: [text]
    *  -> {pages:[{page, changed, added, removed, missing}], extra:[{page, removed}], otherPages, samePages} */
-  compareWith(bytes) {
+  compareWith(bytes, otherIsNew = false) {
     const s = this._need();
     let other;
-    try { other = mupdf.Document.openDocument(bytes, "application/pdf"); } catch (e) { throw new EditError("This file could not be read as a PDF"); }
-    if (other.needsPassword()) throw new EditError("This PDF is protected by a password");
+    if (bytes === "open" && this.cmp) other = this.cmp.doc;                // the revision opened with compareOpen
+    else {
+      try { other = mupdf.Document.openDocument(bytes, "application/pdf"); } catch (e) { throw new EditError("This file could not be read as a PDF"); }
+      if (other.needsPassword()) throw new EditError("This PDF is protected by a password");
+    }
+    // old -> new: by default the other file is the older one and the open PDF the newer one
+    const newDoc = otherIsNew ? other : s.doc, oldDoc = otherIsNew ? s.doc : other;
     // the lines of a page as words, each word with its box. Slanted text (a watermark, a stamp) is kept apart,
     // one line per run; horizontal text is rebuilt into whole lines: a watermark crossing a line, or letters
     // redrawn after one was removed, cut the PDF's own lines into pieces drawn in another order.
@@ -2269,12 +2542,12 @@ export class Engine {
       }
       return { ops, common: L[0][0] };
     };
-    const n = s.doc.countPages(), m = other.countPages(), pages = [];
+    const n = newDoc.countPages(), m = oldDoc.countPages(), pages = [];
     let same = 0;
     for (let p = 0; p < n; p++) {
-      const [ox, oy] = this._offset(s.doc.loadPage(p));
+      const [ox, oy] = this._offset(newDoc.loadPage(p));
       const sh = (r) => [rd(r[0] - ox), rd(r[1] - oy), rd(r[2] - ox), rd(r[3] - oy)];
-      const A = p < m ? linesOf(other, p) : [], B = linesOf(s.doc, p);
+      const A = p < m ? linesOf(oldDoc, p) : [], B = linesOf(newDoc, p);
       const L = lcs(A.map((x) => x.text), B.map((x) => x.text));
       // lines found in both are matched in order; the others are paired afterwards with the old line they
       // resemble most, anywhere on the page (an edited line is often drawn last, so it moves in the text order)
@@ -2310,15 +2583,15 @@ export class Engine {
           del: del.map((x) => ({ x: rd(x.x - ox), y0: rd(x.y0 - oy), y1: rd(x.y1 - oy), text: x.text })) });
       }
       onlyB.forEach((nb, bi) => { if (!usedB.has(bi)) added.push({ text: nb.text, bbox: sh(nb.box) }); });
-      // lines only in the other PDF, with their place there (same page, its own coordinates)
-      const [aox, aoy] = p < m ? this._offset(other.loadPage(p)) : [0, 0];
+      // lines only in the old PDF, with their place there (same page, its own coordinates)
+      const [aox, aoy] = p < m ? this._offset(oldDoc.loadPage(p)) : [0, 0];
       const removedAt = [];
       onlyA.forEach((na, ai) => { if (!usedA.has(ai)) { removed.push(na.text); removedAt.push({ text: na.text, bbox: [rd(na.box[0] - aox), rd(na.box[1] - aoy), rd(na.box[2] - aox), rd(na.box[3] - aoy)] }); } });
       if (!changed.length && !added.length && !removed.length) same++;
       pages.push({ page: p, changed, added, removed, removedAt, missing: p >= m });
     }
     const extra = [];
-    for (let p = n; p < m; p++) extra.push({ page: p, removed: linesOf(other, p).map((x) => x.text) });
+    for (let p = n; p < m; p++) extra.push({ page: p, removed: linesOf(oldDoc, p).map((x) => x.text) });
     return { pages, extra, otherPages: m, samePages: same };
   }
 
@@ -2656,8 +2929,9 @@ export class Engine {
     const s = this._need();
     const list = pages && pages.length ? pages : [...Array(s.doc.countPages()).keys()];
     const sc = Math.max(72, Math.min(Number(dpi) || 150, 300)) / 72;
+    const src = s.markups.length ? new mupdf.PDFDocument(this.export()) : s.doc;     // the pictures show the markups too
     return list.map((p) => {
-      const pix = s.doc.loadPage(p).toPixmap(M.scale(sc, sc), mupdf.ColorSpace.DeviceRGB, false, true);
+      const pix = src.loadPage(p).toPixmap(M.scale(sc, sc), mupdf.ColorSpace.DeviceRGB, false, true);
       const b = format === "jpg" ? pix.asJPEG(90, false) : pix.asPNG();
       const bytes = (b.asUint8Array ? b.asUint8Array() : b).slice();
       pix.destroy();
@@ -3037,6 +3311,234 @@ export class Engine {
 
   /** Active content in the PDF: scripts, actions that open programs or web pages on their own,
    *  attached files, XFA forms. -> { total, kinds: { javascript, launch, ... } } */
+  /* -------------------------------------------------- markups, measurements, revisions */
+  /** The editor's markups and page scales (kept beside the PDF, written as annotations on save). */
+  setMarkups(list, scales) {
+    const s = this._need();
+    s.markups = Array.isArray(list) ? list.filter((m) => m && typeof m === "object" && m.page >= 0 && m.page < s.doc.countPages()) : [];
+    if (scales && typeof scales === "object") s.scales = scales;
+    if (this.persist) this._schedulePersist();
+    return s.markups.length;
+  }
+  getMarkups() { const s = this._need(); return { markups: s.markups, scales: s.scales }; }
+
+  /** The room around a point of a drawing: the closed area bounded by the lines around (x, y), found on
+   *  the page drawn in black and white. gap (points): door openings and small breaks up to this width are
+   *  closed first. -> {pts: outline in points, area: square points} or {open: true} when the area is not closed. */
+  roomAt(pno, x, y, gap = 0) {
+    const s = this._need();
+    const page = s.doc.loadPage(pno), b = page.getBounds();
+    const pw = b[2] - b[0], ph = b[3] - b[1];
+    const k = Math.max(0.5, Math.min(3, 3200 / Math.max(pw, ph)));
+    const pix = page.toPixmap(M.scale(k, k), mupdf.ColorSpace.DeviceGray, false, true);
+    const W = pix.getWidth(), H = pix.getHeight(), st = pix.getStride(), src = pix.getPixels();
+    let wall = new Uint8Array(W * H);
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) wall[j * W + i] = src[j * st + i] < 170 ? 1 : 0;
+    pix.destroy();
+    // the text of the drawing (room names, dimensions) is not a wall: its letters are taken out first, so that
+    // closing the door openings does not turn a label into a block in the middle of the room
+    try {
+      page.toStructuredText("preserve-whitespace").walk({ onChar(c, o, f, sz, q) {
+        const x0 = Math.max(0, Math.floor((Math.min(q[0], q[4]) - b[0]) * k) - 1), x1 = Math.min(W - 1, Math.ceil((Math.max(q[2], q[6]) - b[0]) * k) + 1);
+        const y0 = Math.max(0, Math.floor((Math.min(q[1], q[3]) - b[1]) * k) - 1), y1 = Math.min(H - 1, Math.ceil((Math.max(q[5], q[7]) - b[1]) * k) + 1);
+        if ((x1 - x0) * (y1 - y0) > W * H / 50) return;        // a huge character is drawing, not lettering
+        for (let j = y0; j <= y1; j++) wall.fill(0, j * W + x0, j * W + x1 + 1);
+      } });
+    } catch (e) {}
+    const r = Math.max(0, Math.round((gap * k) / 2));
+    const dilate = (m, rad) => {                      // square dilation, rows then columns (running window)
+      if (!rad) return m;
+      const t = new Uint8Array(W * H), o = new Uint8Array(W * H);
+      for (let j = 0; j < H; j++) { let c = 0; const row = j * W;
+        for (let i = -rad; i < W; i++) { if (i + rad < W && m[row + i + rad]) c++; if (i - rad - 1 >= 0 && m[row + i - rad - 1]) c--; if (i >= 0) t[row + i] = c > 0 ? 1 : 0; } }
+      for (let i = 0; i < W; i++) { let c = 0;
+        for (let j = -rad; j < H; j++) { if (j + rad < H && t[(j + rad) * W + i]) c++; if (j - rad - 1 >= 0 && t[(j - rad - 1) * W + i]) c--; if (j >= 0) o[j * W + i] = c > 0 ? 1 : 0; } }
+      return o;
+    };
+    const walls = dilate(wall, r);
+    let sx = Math.round(x * k), sy = Math.round(y * k);
+    if (sx < 0 || sy < 0 || sx >= W || sy >= H) throw new EditError("Click inside the page");
+    if (walls[sy * W + sx]) {                         // on a line: the nearest free point
+      let best = null;
+      for (let d = 1; d < 12 && !best; d++) for (let dy = -d; dy <= d && !best; dy++) for (let dx = -d; dx <= d; dx++) {
+        const X = sx + dx, Y = sy + dy;
+        if (X >= 0 && Y >= 0 && X < W && Y < H && !walls[Y * W + X]) { best = [X, Y]; break; }
+      }
+      if (!best) throw new EditError("Click inside a room, not on a line");
+      [sx, sy] = best;
+    }
+    const fill = new Uint8Array(W * H), stack = [sy * W + sx];
+    fill[sy * W + sx] = 1;
+    let count = 0, edge = false;
+    while (stack.length) {
+      const q = stack.pop(); count++;
+      const i = q % W, j = (q - i) / W;
+      if (i === 0 || j === 0 || i === W - 1 || j === H - 1) edge = true;
+      if (i > 0 && !fill[q - 1] && !walls[q - 1]) { fill[q - 1] = 1; stack.push(q - 1); }
+      if (i < W - 1 && !fill[q + 1] && !walls[q + 1]) { fill[q + 1] = 1; stack.push(q + 1); }
+      if (j > 0 && !fill[q - W] && !walls[q - W]) { fill[q - W] = 1; stack.push(q - W); }
+      if (j < H - 1 && !fill[q + W] && !walls[q + W]) { fill[q + W] = 1; stack.push(q + W); }
+    }
+    if (edge || count > W * H * 0.85) return { open: true };
+    if (count < 30) throw new EditError("This area is too small to be a room");
+    const grown = dilate(fill, r);                       // back to the real wall faces after closing the gaps
+    // the outline (Moore neighbour tracing from the top-left pixel), then fewer points (Douglas-Peucker)
+    let start = -1;
+    for (let q = 0; q < W * H; q++) if (grown[q]) { start = q; break; }
+    const at = (i, j) => i >= 0 && j >= 0 && i < W && j < H && grown[j * W + i] === 1;
+    const dirs = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    const s0 = [start % W, Math.floor(start / W)];
+    let cur = s0, dir = 7;
+    const path = [[cur[0], cur[1]]];
+    for (let guard = 0; guard < 4 * W * H; guard++) {
+      let found = false;
+      for (let t = 0; t < 8; t++) {
+        const d = (dir + 6 + t) % 8, nx = cur[0] + dirs[d][0], ny = cur[1] + dirs[d][1];
+        if (at(nx, ny)) { cur = [nx, ny]; dir = d; found = true; break; }
+      }
+      if (!found || (cur[0] === s0[0] && cur[1] === s0[1])) break;
+      path.push(cur);
+    }
+    const simplify = (pts, eps) => {
+      if (pts.length < 3) return pts;
+      const keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+      const st2 = [[0, pts.length - 1]];
+      while (st2.length) {
+        const [a, z] = st2.pop();
+        const [ax, ay] = pts[a], [zx, zy] = pts[z], L = Math.hypot(zx - ax, zy - ay) || 1;
+        let md = 0, mi = -1;
+        for (let i = a + 1; i < z; i++) { const d = Math.abs((zx - ax) * (ay - pts[i][1]) - (ax - pts[i][0]) * (zy - ay)) / L; if (d > md) { md = d; mi = i; } }
+        if (md > eps && mi > 0) { keep[mi] = 1; st2.push([a, mi], [mi, z]); }
+      }
+      return pts.filter((_, i) => keep[i]);
+    };
+    // the outline runs through the centres of the edge pixels: half a pixel short of the wall face
+    const out = simplify(path, 1.2).map(([i, j]) => [rd((i + 0.5) / k), rd((j + 0.5) / k)]);
+    if (out.length < 3) throw new EditError("No room found here");
+    let area = 0;
+    for (let i = 0; i < out.length; i++) { const [x1, y1] = out[i], [x2, y2] = out[(i + 1) % out.length]; area += x1 * y2 - x2 * y1; }
+    return { pts: out, area: Math.abs(area) / 2, filled: count / (k * k) };
+  }
+
+  /** A page added at the end: a title and label/value rows (an electronic signature's certificate). One undo step. */
+  async appendCertificate(title, rows) {
+    const s = this._need();
+    const lines = [{ text: String(title), size: 17, bold: true, gap: 30 }];
+    const wrap = (v, n) => { const out = []; for (const para of String(v).split(/\n/)) { let cur = ""; for (const w of para.split(/\s+/)) { if ((cur + " " + w).trim().length > n && cur) { out.push(cur); cur = w; } else cur = (cur + " " + w).trim(); } out.push(cur); } return out.filter((x) => x !== ""); };
+    for (const [k, v] of rows || []) {
+      lines.push({ text: String(k), size: 8.5, color: "#6b7280", gap: 12 });
+      for (const l of wrap(v, 88)) lines.push({ text: l, size: 10.5, gap: 14 });
+      lines[lines.length - 1].gap += 9;
+    }
+    const fonts = [];
+    for (const l of lines) fonts.push(await this.resolveFont(null, l.text, "b:liberationsans", !!l.bold, false));
+    this._checkpoint();
+    const doc = s.doc;
+    const obj = doc.addPage([0, 0, 595.28, 841.89], 0, doc.addObject(doc.newDictionary()), "");
+    doc.insertPage(-1, obj);
+    s.tokens.push(this._tok());
+    const pno = doc.countPages() - 1, page = doc.loadPage(pno), [ox, oy] = this._offset(page);
+    let y = 70;
+    lines.forEach((l, i) => { if (y > 800) return; this._drawText(doc.loadPage(pno), [56 + ox, y + oy], [1, 0], l.text, fonts[i], l.size, l.color || "#111827"); y += l.gap; });
+    await this._changed([pno]);
+    return { ...this.info(), changed: [pno] };
+  }
+
+  /** Compare revisions: open the other revision beside the open PDF. -> {pages: [{w, h}]} */
+  compareOpen(bytes, password) {
+    this._need();
+    let d;
+    try { d = mupdf.Document.openDocument(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), "application/pdf"); }
+    catch (e) { throw new EditError("That file could not be read as a PDF"); }
+    if (d.needsPassword()) {
+      if (!password) throw new EditError("PASSWORD_REQUIRED");
+      if (!d.authenticatePassword(password)) throw new EditError("WRONG_PASSWORD");
+    }
+    this.cmp = { doc: d, cache: new Map() };
+    const pages = [];
+    for (let i = 0; i < d.countPages(); i++) { const b = d.loadPage(i).getBounds(); pages.push({ w: b[2] - b[0], h: b[3] - b[1] }); }
+    return { pages };
+  }
+  compareClose() { this.cmp = null; return true; }
+  _grey(doc, pno, k) {
+    const pix = doc.loadPage(pno).toPixmap(M.scale(k, k), mupdf.ColorSpace.DeviceGray, false, true);
+    const w = pix.getWidth(), h = pix.getHeight(), st = pix.getStride(), src = pix.getPixels(), out = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) out.set(src.subarray(j * st, j * st + w), j * w);
+    pix.destroy();
+    return { w, h, px: out };
+  }
+  /** One page of the comparison. mode: "overlay" (red: only in the old revision, green: only in the new one, grey:
+   *  in both), "this" or "other" (one revision alone). otherIsOld: the other file is the older revision. */
+  compareRender(pno, scale, mode = "overlay", otherIsOld = true) {
+    const s = this._need();
+    if (!this.cmp) throw new EditError("No revision to compare with");
+    scale = Math.max(0.1, Math.min(Number(scale) || 1, 4));
+    const n = s.doc.countPages(), m = this.cmp.doc.countPages();
+    const page = (doc, cnt) => (pno < cnt ? doc : null);
+    if (mode === "this" || mode === "other") {
+      const d = mode === "this" ? page(s.doc, n) : page(this.cmp.doc, m);
+      if (!d) return { w: 0, h: 0, pixels: new Uint8ClampedArray(0) };
+      const pix = d.loadPage(pno).toPixmap(M.scale(scale, scale), mupdf.ColorSpace.DeviceRGB, false, true);
+      const w = pix.getWidth(), h = pix.getHeight(), nc = pix.getNumberOfComponents(), st = pix.getStride(), src = pix.getPixels();
+      const out = new Uint8ClampedArray(w * h * 4);
+      for (let j = 0; j < h; j++) for (let i = 0, si = j * st, di = j * w * 4; i < w; i++, si += nc, di += 4) { out[di] = src[si]; out[di + 1] = src[si + 1]; out[di + 2] = src[si + 2]; out[di + 3] = 255; }
+      pix.destroy();
+      return { w, h, pixels: out };
+    }
+    const A = pno < n ? this._grey(s.doc, pno, scale) : null, B = pno < m ? this._grey(this.cmp.doc, pno, scale) : null;
+    const w = Math.max(A ? A.w : 0, B ? B.w : 0), h = Math.max(A ? A.h : 0, B ? B.h : 0);
+    const out = new Uint8ClampedArray(w * h * 4);
+    const val = (G, i, j) => (G && i < G.w && j < G.h ? 255 - G.px[j * G.w + i] : 0);
+    const [O, N] = otherIsOld ? [B, A] : [A, B];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const o = val(O, i, j), nw = val(N, i, j), c = Math.min(o, nw), rem = Math.max(0, o - nw), add = Math.max(0, nw - o);
+      const g = 255 - c * 0.5, di = (j * w + i) * 4;
+      out[di] = g - add * 0.95; out[di + 1] = g - rem * 0.9 - add * 0.38; out[di + 2] = g - rem * 0.9 - add * 0.95; out[di + 3] = 255;
+    }
+    return { w, h, pixels: out };
+  }
+  /** Where the revisions differ on a page: boxes around the changed parts (points), with the words changed
+   *  in them. -> {regions: [{bbox, removed, added, texts: [...]}], missing} */
+  compareChanges(pno, otherIsOld = true) {
+    const s = this._need();
+    if (!this.cmp) throw new EditError("No revision to compare with");
+    const n = s.doc.countPages(), m = this.cmp.doc.countPages();
+    if (pno >= n || pno >= m) return { regions: [], missing: pno >= n ? "this" : "other" };
+    const k = 1.5, A = this._grey(s.doc, pno, k), B = this._grey(this.cmp.doc, pno, k);
+    const [O, N] = otherIsOld ? [B, A] : [A, B];
+    const w = Math.max(A.w, B.w), h = Math.max(A.h, B.h), C = 6, gw = Math.ceil(w / C), gh = Math.ceil(h / C);
+    const rem = new Uint16Array(gw * gh), add = new Uint16Array(gw * gh);
+    const val = (G, i, j) => (i < G.w && j < G.h ? 255 - G.px[j * G.w + i] : 0);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      const d = val(N, i, j) - val(O, i, j);
+      if (d > 90) add[((j / C) | 0) * gw + ((i / C) | 0)]++; else if (d < -90) rem[((j / C) | 0) * gw + ((i / C) | 0)]++;
+    }
+    const on = new Uint8Array(gw * gh);
+    for (let q = 0; q < gw * gh; q++) on[q] = rem[q] + add[q] >= 3 ? 1 : 0;
+    const seen = new Uint8Array(gw * gh), regions = [], R = 3;                 // cells within 3 cells of each other belong together
+    for (let q = 0; q < gw * gh; q++) {
+      if (!on[q] || seen[q]) continue;
+      const st = [q]; seen[q] = 1;
+      let x0 = gw, y0 = gh, x1 = 0, y1 = 0, nr = 0, na = 0;
+      while (st.length) {
+        const c = st.pop(), ci = c % gw, cj = (c - ci) / gw;
+        x0 = Math.min(x0, ci); y0 = Math.min(y0, cj); x1 = Math.max(x1, ci); y1 = Math.max(y1, cj); nr += rem[c]; na += add[c];
+        for (let dj = -R; dj <= R; dj++) for (let di = -R; di <= R; di++) {
+          const X = ci + di, Y = cj + dj;
+          if (X < 0 || Y < 0 || X >= gw || Y >= gh) continue;
+          const z = Y * gw + X;
+          if (on[z] && !seen[z]) { seen[z] = 1; st.push(z); }
+        }
+      }
+      if (nr + na < 12) continue;                            // a speck: anti-aliasing, not a change
+      const pad = 4;
+      regions.push({ bbox: [rd(Math.max(0, x0 * C / k - pad)), rd(Math.max(0, y0 * C / k - pad)), rd(Math.min(w / k, (x1 + 1) * C / k + pad)), rd(Math.min(h / k, (y1 + 1) * C / k + pad))],
+        removed: nr, added: na, texts: [] });
+    }
+    regions.sort((a, b) => a.bbox[1] - b.bbox[1] || a.bbox[0] - b.bbox[0]);
+    return { regions: regions.slice(0, 200), missing: null };
+  }
+
   activeContent() {
     const s = this._need();
     return scanActive(s.doc, false);
@@ -3052,7 +3554,8 @@ export class Engine {
     return { ...this.info(), removed: r, changed: [...Array(s.doc.countPages()).keys()] };
   }
 
-  export() {
+  /** The PDF to save: the pages, and the markups as annotations (withMarks false: the pages only). */
+  export(withMarks = true) {
     const s = this._need();
     const data = s.doc.saveToBuffer("regenerate-id=no").asUint8Array().slice();
     let out;
@@ -3063,11 +3566,14 @@ export class Engine {
     try {
       const copy = new mupdf.PDFDocument(data);
       copy.subsetFonts();
+      if (withMarks && (s.markups.length || Object.values(s.scales).some((x) => x && x.user))) writeMarkups(copy, s.markups, s.scales);
       keepId(copy);
       out = copy.saveToBuffer("garbage=deduplicate,compress,regenerate-id=no").asUint8Array().slice();
     } catch (e) {
-      keepId(s.doc);
-      out = s.doc.saveToBuffer("garbage=compact,compress,regenerate-id=no").asUint8Array().slice();
+      const copy = new mupdf.PDFDocument(data);
+      if (withMarks && s.markups.length) { try { writeMarkups(copy, s.markups, s.scales); } catch (x) {} }
+      keepId(copy);
+      out = copy.saveToBuffer("garbage=compact,compress,regenerate-id=no").asUint8Array().slice();
     }
     return untraced(out, s.version);
   }

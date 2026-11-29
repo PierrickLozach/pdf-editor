@@ -16,6 +16,8 @@ import { handlePro } from "./pro.js";
 import { handleAdmin } from "./admin.js";
 import { same, hasSession, signIn, signOut } from "./session.js";
 import { PAGES } from "./pages.gen.js";
+import { handleLive, ReviewRoom, SignBox } from "./live.js";
+export { ReviewRoom, SignBox };
 
 const KINDS = {
   visit: 1, page: 1, source: 1, country: 1, lang: 1, device: 1, browser: 1, event: 1, tool: 1, size: 1, doctype: 1, docformat: 1,
@@ -376,6 +378,11 @@ export default {
     if (url.pathname.startsWith("/api/pro/")) {
       try { return await handlePro(request, env, url.pathname); }
       catch (e) { return new Response(JSON.stringify({ error: "The licence could not be checked just now. Try again in a moment." }), { status: 503, headers: { "Content-Type": "application/json" } }); }
+    }
+    // live review rooms and signature requests: end-to-end encrypted, see live.js
+    if (url.pathname.startsWith("/api/review/") || url.pathname.startsWith("/api/sign/")) {
+      try { return await handleLive(request, env, url.pathname); }
+      catch (e) { return new Response(JSON.stringify({ error: "The server could not answer just now. Try again in a moment." }), { status: 503, headers: { "Content-Type": "application/json" } }); }
     }
     if (url.pathname === "/api/admin") {
       try { return await handleAdmin(request, env); }

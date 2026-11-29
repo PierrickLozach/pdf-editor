@@ -3,12 +3,17 @@
 An editor for PDFs and Word documents that runs entirely in the browser. PDFs: change text in its original font,
 move it, find and replace, white-out, add images and signatures, redact, OCR, split, merge, convert, compress,
 protect, rearrange pages. Word (.docx) and LibreOffice (.odt) documents: open, edit on real pages, save, download
-as PDF. Files never leave the device. It is free. **Pro** features (batch processing, smart redaction, unlimited OCR,
+as PDF. Review and construction drawings: mark up (clouds, arrows, shapes, text, notes), measure (scale, lengths,
+areas, a room's area with one click), a comments register (replies, statuses, Excel/CSV export), compare revisions
+(overlay red/green, side by side, drafted review comments), live review with others, signature requests (eSign),
+Google Drive, installable as the computer's PDF app. Files never leave the device, except a document the person
+chooses to share for live review or for signature, end-to-end encrypted. It is free. **Pro** features (batch processing, smart redaction, unlimited OCR,
 comparing PDFs, forms) are built and tested but **hidden** for the free launch: see [Showing Pro](#showing-pro-later).
 
 Live: https://quicktou.ch · Source: https://github.com/PierrickLozach/pdf-editor
 
 - [What is where](#what-is-where)
+- [Review features: markups, live review, eSign, Google Drive](#review-features-markups-live-review-esign-google-drive)
 - [Set up and deploy from scratch](#set-up-and-deploy-from-scratch)
 - [Lemon Squeezy (selling Pro)](#lemon-squeezy-selling-pro)
 - [Launch (free)](#launch-free) · [Showing Pro later](#showing-pro-later)
@@ -24,7 +29,7 @@ Live: https://quicktou.ch · Source: https://github.com/PierrickLozach/pdf-edito
 |---|---|
 | `web/` | The editor: MuPDF compiled to WebAssembly and plain JavaScript, no build step. `app.js` is the interface, `engine.js` the PDF engine (runs in `worker.js`), `docs.js` Word and LibreOffice documents (the word processor [EdenText](https://github.com/stffnb/edentext), AGPL, by Steffen Becker, served unmodified from `/app/edentext/` and shown in place of the PDF pages, with the same Open, Save, Recent files and language menu; its AI assistant and dictation are off and the site's headers allow it no connection to another site), `pro.js` / `protools.js` the Pro licence and features, `lib.js` the developer library. Translations: `web/i18n/<lang>.json`. |
 | `site/` | The website around it, on Cloudflare Workers. `pages/<lang>/` landing and legal pages (12 languages), `i18n/<lang>.json` header and footer words, `site.json` name, publisher, business details, host. |
-| `site/worker/` | The only server code, for `/api/*`: anonymous visit statistics (`index.js`), Pro licences (`pro.js`), the admin page (`admin.js`). Database tables: `schema.sql` (Cloudflare D1). |
+| `site/worker/` | The only server code, for `/api/*`: anonymous visit statistics (`index.js`), Pro licences (`pro.js`), the admin page (`admin.js`), live review rooms and signature requests (`live.js`, two Durable Objects that only ever see end-to-end encrypted data). Database tables: `schema.sql` (Cloudflare D1). |
 | `site/wrangler.jsonc` | Cloudflare settings: static files, the Worker on `/api/*`, the D1 database. |
 | `tools/` | `build_site.py` assembles `site/public`; `stamp.py` versions the editor's files; `check_i18n.py` checks translations; `vendor_lock.py` checks third-party files; `vendor_edentext.py` downloads EdenText (pinned version, SHA-512 checked on every build, cached in `vendor/`, not in git); `new_licence_key.mjs` makes a licence signing key. |
 | `tests/` | Engine tests (`*.test.mjs`, Node) and browser tests (`tests/pw/*.pw.mjs`, Playwright: Chromium, Firefox, WebKit). `tests/run-all.sh` runs everything. |
@@ -32,6 +37,42 @@ Live: https://quicktou.ch · Source: https://github.com/PierrickLozach/pdf-edito
 
 **Private, never in git:** `site/.dev.vars` (keys for local tests). **On your Desktop:** `PDF Editor - admin link.txt`
 (admin page link + backup of the licence signing key) and `PDF Editor - statistics link.txt`. Keep both private.
+
+---
+
+## Review features: markups, live review, eSign, Google Drive
+
+| File | What it does |
+|---|---|
+| `web/markup.js` | Mark up: the tools bar (pen, line, arrow, rectangle, ellipse, cloud, text box, note), drawing as SVG over the pages, select / move / resize / restyle, one undo history shared with page edits. Markups are a list beside the PDF; `engine.js` (`takeMarkups`, `writeMarkups`) reads them from and writes them as standard annotations (Square/Circle/Line/PolyLine/Polygon/Ink/FreeText/Text, cloudy borders, `/IRT` replies, `/StateModel /Review` statuses, `/Measure` and page `/VP` scales). |
+| `web/measure.js` | Page scale (metric ratio, imperial, or a line over a known length), lengths, perimeters, areas; "room area" calls `engine.roomAt` (the page drawn in black and white, text taken out, door openings closed, flood fill, outline traced). |
+| `web/comments.js` | The comments register: filter, replies, statuses, export to `.xlsx` (written by hand, no library) and `.csv`. |
+| `web/compare.js` | Compare revisions: `engine.compareRender` (overlay red/green, one revision), `engine.compareChanges` (changed regions) and `compareWith` (words), drafted review comments as clouds. |
+| `web/merge.js` | Merge PDFs in a chosen order (`worker.fuse`). |
+| `web/install.js` | Installable app: `file_handlers` in `manifest.webmanifest` (written by `build_site.py`) and `launchQueue`, so an installed Chrome/Edge app opens double-clicked PDFs; instructions per system. |
+| `web/collab.js` | Live review: AES-GCM keys made in the browser and kept in the link after `#`; WebSocket `/api/review/<room>` (Durable Object `ReviewRoom` passes messages on, stores nothing); the PDF is sent once to each person who joins; markups, replies and pointers live. |
+| `web/esign.js` | Signature requests: the PDF encrypted in the browser, kept by the Durable Object `SignBox` (parts of 1.5 MB, 14 days, then an alarm deletes it); the client signs (`sign.js` window), a certificate page is added (`engine.appendCertificate`, server time), the signed PDF goes back encrypted. |
+| `web/gdrive.js` | Google Drive: Google Identity Services (token, scope `drive.file`) and Google Picker, Drive REST API. Hidden until configured. |
+
+**Durable Objects.** `site/wrangler.jsonc` declares `ReviewRoom` and `SignBox` (SQLite-backed, Workers free plan) with
+the migration `v1-live`: the first `npm run deploy` creates them. Nothing else to set up. `LOCAL_DEV=1` in
+`site/.dev.vars` lets the local pages (127.0.0.1) use them. A day cap of 2,000 new signature requests bounds the costs.
+
+**Google Drive (to switch it on).** In the Google Cloud console, with the Google account that should own it:
+1. Create a project, then **APIs & Services › Library**: enable **Google Drive API** and **Google Picker API**.
+2. **OAuth consent screen**: External, app name "Quicktou.ch", support and developer email, the site's privacy page
+   (`https://quicktou.ch/privacy`) and terms; scope `.../auth/drive.file` only (not sensitive: no Google review), then **Publish app**.
+3. **Credentials › Create credentials › OAuth client ID**: Web application, authorised JavaScript origin `https://quicktou.ch`.
+4. **Credentials › API key**: restrict it to the Google Picker API and to the website `https://quicktou.ch/*`.
+5. Put the client ID, the API key and the **project number** (Cloud console › project settings) in `site/site.json`
+   `"google": {"clientId": "…", "apiKey": "…", "appId": "<project number>"}` and deploy. The build then writes
+   `/app/google.json`, allows Google's sign-in and picker in the editor's Content-Security-Policy (only then) and sets
+   `Cross-Origin-Opener-Policy: same-origin-allow-popups` on `/app/` for Google's sign-in window.
+
+**Tests.** `tests/pw/markup.pw.mjs` (markups, measures, comments, compare, merge, the app's file opening),
+`tests/pw/gdrive.pw.mjs` (Google simulated), `tests/pw/live.pw.mjs` (two people in a live review, then a signature
+request signed by a third, against `wrangler dev` on port 8789). Fixtures: `tests/fixtures/floor-plan.pdf`
+(`make-floor-plan.mjs`) and `rev-b.pdf` (`make-revisions.mjs`).
 
 ---
 

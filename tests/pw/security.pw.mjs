@@ -27,7 +27,7 @@ for (const p of ["/", "/fr/privacy", "/app/", "/app/vendor/mupdf/mupdf.js", "/as
 {
   const r = await fetch(BASE + "/app/");
   const csp = r.headers.get("content-security-policy");
-  ok(/connect-src 'self' https:\/\/cdn\.jsdelivr\.net\/fontsource\/fonts\/;/.test(csp), "editor: network limited to this site and the font library folder");
+  ok(/connect-src 'self' https:\/\/cdn\.jsdelivr\.net\/fontsource\/fonts\/ wss:\/\/quicktou\.ch;/.test(csp), "editor: network limited to this site (its live-review socket included) and the font library folder");
   const t = await (await fetch(BASE + "/.well-known/security.txt")).text();
   ok(/^Contact: https:\/\//m.test(t) && /^Expires: 20\d\d-/m.test(t), "security.txt: how to report a vulnerability (RFC 9116)");
   const listing = await fetch(BASE + "/app/vendor/");

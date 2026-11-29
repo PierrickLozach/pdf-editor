@@ -3,7 +3,7 @@
  *           worker -> main: {req, type:"localFont", postscriptName}   main -> worker: {req, bytes|error}
  * The open document is also kept in IndexedDB (this browser only) so a reload or a
  * crash does not lose the edits. Nothing ever leaves the computer. */
-import { Engine, EditError, readFontFile, makeZip } from "./engine.js?v=002c4a6824";
+import { Engine, EditError, readFontFile, makeZip } from "./engine.js?v=74bc88e2ca";
 
 let engine = null, MANIFEST = null;
 let reqSeq = 0;
@@ -77,10 +77,12 @@ async function idbDo(mode, fn, store = STORE) {
  * while someone is signed in: their PDFs are only ever stored encrypted (My PDFs). */
 let recovery = true;
 // the crash-recovery copy of the open PDF; "unsaved" is true once it holds a change that was not saved
-const persist = (name, bytes, unsaved = true) => (recovery ? idbDo("readwrite", (st) => st.put({ name, bytes, time: Date.now(), unsaved }, "current")) : Promise.resolve());
+// the markups (kept beside the pages, see engine.js) go with it
+const marksNow = () => (engine && engine.s ? { markups: engine.s.markups || [], scales: engine.s.scales || {} } : { markups: [], scales: {} });
+const persist = (name, bytes, unsaved = true) => (recovery ? idbDo("readwrite", (st) => st.put({ name, bytes, time: Date.now(), unsaved, ...marksNow() }, "current")) : Promise.resolve());
 
 const ready = (async () => {
-  const manifest = MANIFEST = await (await fetch(new URL("fonts/fonts.json?v=002c4a6824", import.meta.url))).json();
+  const manifest = MANIFEST = await (await fetch(new URL("fonts/fonts.json?v=74bc88e2ca", import.meta.url))).json();
   engine = new Engine({ manifest, fetchBytes, persist });
   // the catalogue of free fonts (Google Fonts...): small, loaded in the background
   fetch(new URL("fonts/free-fonts.json", import.meta.url)).then((r) => r.json()).then((c) => engine.setFreeCatalog(c)).catch(() => {});
@@ -120,7 +122,10 @@ const worker = {
   async restore() {
     const rec = await idbDo("readonly", (st) => st.get("current"));
     if (!rec) throw new EditError("Nothing to restore");
-    return engine.open(rec.bytes, rec.name);
+    const info = engine.open(rec.bytes, rec.name);
+    if (rec.markups && rec.markups.length) { engine.s.markups = rec.markups; info.markups = rec.markups; }
+    if (rec.scales) { engine.s.scales = { ...info.scales, ...rec.scales }; info.scales = engine.s.scales; }
+    return info;
   },
   /** files: File objects picked or dropped by the person. Large files are skipped when maxBytes is set. */
   async addFontFiles(files, maxBytes) {
@@ -189,6 +194,23 @@ const worker = {
     for (const f of files.slice(1)) await e.merge(f.bytes);
     return { name: "merged.pdf", bytes: e.export(), pages: e.info().pages.length };
   },
+  /** Merge PDFs ("Fuse"): entries in order, each {bytes, name} or {current: true} (the open PDF with its markups).
+   *  The result becomes the open PDF, not saved yet. */
+  async fuse(entries, name) {
+    const list = entries.map((x) => (x.current ? { name: engine.s ? engine.s.name : "document.pdf", bytes: engine.export() } : x));
+    if (list.length < 2) throw new EditError("Choose at least two PDFs");
+    const e = new Engine({ manifest: MANIFEST, fetchBytes });
+    try { e.open(list[0].bytes, list[0].name); }
+    catch (err) { throw new EditError(`“${list[0].name}”: ${/PASSWORD/.test(err.message) ? "it is protected by a password; open it and save it without the password first" : err.message}`); }
+    for (const f of list.slice(1)) {
+      try { await e.merge(f.bytes); }
+      catch (err) { throw new EditError(`“${f.name}”: ${/password/i.test(err.message) ? "it is protected by a password; open it and save it without the password first" : err.message}`); }
+    }
+    const bytes = e.export();
+    const info = engine.open(bytes, name || "merged.pdf");
+    persist(info.name, engine.s.doc.saveToBuffer("regenerate-id=no").asUint8Array().slice(), true);
+    return info;
+  },
   /** The PDF was saved or downloaded: its recovery copy no longer holds unsaved changes. */
   async markSaved() {
     await engine.flushPersist();                    // a copy still waiting to be written goes first
@@ -200,7 +222,7 @@ const worker = {
     const s = engine.s;
     if (!s) return false;
     clearTimeout(engine._pt); engine._pt = null;
-    await idbDo("readwrite", (st) => st.put({ name: s.name, bytes: s.doc.saveToBuffer("regenerate-id=no").asUint8Array().slice(), time: Date.now(), unsaved: !!unsaved }, "current"));
+    await idbDo("readwrite", (st) => st.put({ name: s.name, bytes: s.doc.saveToBuffer("regenerate-id=no").asUint8Array().slice(), time: Date.now(), unsaved: !!unsaved, ...marksNow() }, "current"));
     return true;
   },
   async discard() { await idbDo("readwrite", (st) => st.delete("current")); engine.s = null; return true; },

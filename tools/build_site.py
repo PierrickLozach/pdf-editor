@@ -337,7 +337,8 @@ _ld = {"@context": "https://schema.org", "@type": "WebApplication", "@id": cfg["
        "screenshot": cfg["url"] + "/assets/editor.webp", "license": cfg["source"] + "/blob/main/LICENSE"}
 _html = _app.read_text()
 assert "</head>" in _html and "application/ld+json" not in _html
-_app.write_text(_html.replace("</head>", '<script type="application/ld+json">' + json.dumps(_ld, ensure_ascii=False).replace("</", "<\\/") + "</script>\n</head>", 1))
+_app.write_text(_html.replace("</head>", '<link rel="manifest" href="/manifest.webmanifest">\n<link rel="apple-touch-icon" href="/assets/app-192.png">\n'
+    '<script type="application/ld+json">' + json.dumps(_ld, ensure_ascii=False).replace("</", "<\\/") + "</script>\n</head>", 1))
 
 # ---------------------------------------------------------------- site files
 if ADS_VERIFY: (PUB / "ads.txt").write_text(f"google.com, {ADS['client'].replace('ca-', '')}, DIRECT, f08c47fec0942fa0\n")   # AdSense requires it at the site's root
@@ -381,10 +382,20 @@ Sitemap: {cfg['url']}/sitemap.xml
 today = datetime.date.today().isoformat()
 (PUB / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     "".join(f"  <url><loc>{cfg['url']}{p}</loc><lastmod>{d}</lastmod></url>\n" for p, d in sitemap + [("/app/", today)]) + "</urlset>\n")
+# installable app (Chrome, Edge): a window of its own, a desktop or Dock icon, and PDFs (Word, LibreOffice) opened
+# by a double-click once it is chosen as the app for them (file_handlers; web/install.js receives the file)
+_DOC_TYPES = {"application/pdf": [".pdf"], "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+              "application/vnd.oasis.opendocument.text": [".odt"]}
 (PUB / "manifest.webmanifest").write_text(json.dumps({
-    "name": T[DEFAULT]["site_name"], "short_name": T[DEFAULT]["site_name"], "description": cfg["description"], "start_url": "/app/", "scope": "/",
+    "id": "/app/", "name": T[DEFAULT]["site_name"], "short_name": T[DEFAULT]["site_name"], "description": cfg["description"], "start_url": "/app/", "scope": "/",
     "display": "standalone", "background_color": "#ffffff", "theme_color": "#e5322d",
-    "icons": [{"src": "/icon.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any"}],
+    "icons": [{"src": "/assets/app-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+              {"src": "/assets/app-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+              {"src": "/assets/app-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}],
+    "file_handlers": [{"action": "/app/", "accept": _DOC_TYPES, "launch_type": "single-client",
+                       "icons": [{"src": "/assets/app-192.png", "sizes": "192x192", "type": "image/png"}]}],
+    "launch_handler": {"client_mode": ["focus-existing", "auto"]},
+    "categories": ["productivity", "utilities"],
 }, indent=1))
 
 # Security headers (OWASP A02). "/*" covers everything, 404 pages and files included; the editor
@@ -392,7 +403,7 @@ today = datetime.date.today().isoformat()
 SITE_CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
             "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 APP_CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data: blob:; "
-           "font-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net/fontsource/fonts/; object-src 'none'; base-uri 'none'; "
+           "font-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net/fontsource/fonts/ wss://quicktou.ch; object-src 'none'; base-uri 'none'; "
            "form-action 'none'; frame-ancestors 'none'")
 common = ("  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n  X-Frame-Options: DENY\n"
           "  Strict-Transport-Security: max-age=63072000; includeSubDomains\n"
@@ -401,8 +412,30 @@ common = ("  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-w
 if ADS_ON:   # Google's ads come from many changing hosts: scripts and frames over https only, inline styles for the ad itself
     SITE_CSP = ("default-src 'self'; script-src 'self' https:; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' https:; "
                 "connect-src 'self' https:; frame-src https:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+# Google Drive (web/gdrive.js), only once site.json "google" has the OAuth client, the API key and the project
+# number: the editor may then load Google's sign-in and file picker, and talk to the Drive API. Without them it
+# connects to no Google address at all.
+GOOGLE = cfg.get("google") or {}
+GOOGLE_ON = all(str(GOOGLE.get(k, "")).strip() for k in ("clientId", "apiKey", "appId"))
+_app_html = PUB / "app" / "index.html"
+if GOOGLE_ON:
+    (PUB / "app" / "google.json").write_text(json.dumps({k: GOOGLE[k] for k in ("clientId", "apiKey", "appId")}) + "\n")
+    G_SCRIPT, G_FRAME = "https://accounts.google.com/gsi/client https://apis.google.com", "https://accounts.google.com https://docs.google.com https://content.googleapis.com"
+    G_CONNECT, G_IMG = "https://www.googleapis.com https://content.googleapis.com https://accounts.google.com/gsi/", "https://*.googleusercontent.com https://ssl.gstatic.com https://www.gstatic.com"
+    APP_CSP = (APP_CSP.replace("script-src 'self' 'wasm-unsafe-eval';", f"script-src 'self' 'wasm-unsafe-eval' {G_SCRIPT};")
+               .replace("style-src 'self';", "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style;")
+               .replace("img-src 'self' data: blob:;", f"img-src 'self' data: blob: {G_IMG};")
+               .replace("connect-src 'self' ", f"connect-src 'self' {G_CONNECT} ")
+               .replace("object-src 'none';", f"frame-src {G_FRAME}; object-src 'none';"))
+    _h = _app_html.read_text()
+    _h = (_h.replace("script-src 'self' 'wasm-unsafe-eval';", f"script-src 'self' 'wasm-unsafe-eval' {G_SCRIPT};")
+            .replace("img-src 'self' data: blob:;", f"img-src 'self' data: blob: {G_IMG};")
+            .replace("connect-src 'self' ", f"connect-src 'self' {G_CONNECT} ")
+            .replace("object-src 'none';", f"frame-src {G_FRAME}; object-src 'none';"))
+    _app_html.write_text(_h)
 rules = [f"/*\n  Content-Security-Policy: {SITE_CSP}\n{common}"]
-rules.append(f"/app/*\n  ! Content-Security-Policy\n  Content-Security-Policy: {APP_CSP}\n")
+# the Google sign-in pop-up talks back to the page that opened it
+rules.append(f"/app/*\n  ! Content-Security-Policy\n  Content-Security-Policy: {APP_CSP}\n" + ("  ! Cross-Origin-Opener-Policy\n  Cross-Origin-Opener-Policy: same-origin-allow-popups\n" if GOOGLE_ON else ""))
 # Word and LibreOffice documents: the word processor (EdenText) is shown in a frame of the editor; it runs
 # WebAssembly, its own inline script (by hash) and inline styles, and connects to no other site (its AI
 # assistant and dictation are off: edentext.config.json); only this site may frame it

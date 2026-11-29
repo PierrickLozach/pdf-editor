@@ -16,6 +16,7 @@
 !/tests/tools.test.mjs
 !/tests/remove.test.mjs
 !/tests/lib.test.mjs
+!/tests/markups.test.mjs
 !/tests/pw/
 !/tests/fixtures/
 /tests/pw/*
@@ -28,6 +29,9 @@
 !/tests/pw/remove.pw.mjs
 !/tests/pw/stats.pw.mjs
 !/tests/pw/lib.pw.mjs
+!/tests/pw/markup.pw.mjs
+!/tests/pw/gdrive.pw.mjs
+!/tests/pw/live.pw.mjs
 !/tests/pw/i18n.pw.mjs
 !/tests/pw/security.pw.mjs
 !/tests/pw/shots.mjs

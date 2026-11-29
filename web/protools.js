@@ -22,7 +22,7 @@
   /* ---------------------------------------------------------------- Tools menu + start screen */
   const ITEMS = [
     ["batch", "Batch processing", "Several PDFs at once", I('<rect x="7" y="3" width="12" height="15" rx="2"/><path d="M5 7v12a2 2 0 0 0 2 2h9"/>')],
-    ["compare", "Compare with another PDF", "See what changed", I('<rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M5.5 9h3M15.5 9h3M15.5 13h3"/>')],
+    // comparing two PDFs is free now: Tools › Compare revisions (compare.js); PT.compare stays for the word list
     ["addfield", "Add a form field", "A box to fill in, or a checkbox", I('<rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 12h6"/>')],
   ];
   const RUN = { batch: () => PT.batch(), compare: () => PT.compare(), addfield: () => PT.addField(), pro: () => PRO.open() };

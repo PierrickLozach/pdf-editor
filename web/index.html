@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <title>Quicktou.ch – edit PDF, Word and LibreOffice files</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net wss://quicktou.ch; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23e5322d'/><circle cx='15.5' cy='15.5' r='6.5' fill='none' stroke='white' stroke-width='3'/><path d='M18.5 18.5 23.5 23.5' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
-<script src="/assets/stats.js?v=002c4a6824" defer></script>
-<script src="i18n.js?v=002c4a6824"></script>
-<link rel="stylesheet" href="style.css?v=002c4a6824">
+<script src="/assets/stats.js?v=74bc88e2ca" defer></script>
+<script src="i18n.js?v=74bc88e2ca"></script>
+<link rel="stylesheet" href="style.css?v=74bc88e2ca">
 <meta name="description" content="Free editor for PDFs and Word documents that runs entirely in your browser: edit PDF text with the original font, find and replace, white-out, images, pages; open and save Word and LibreOffice files. Your files are never uploaded.">
 <meta name="theme-color" content="#e5322d">
 </head>
@@ -34,6 +34,7 @@
     <button data-tool="add" class="needs-doc tool" title="Add text: click where to type (T)"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg><span>Add text</span></button>
     <button data-tool="erase" class="needs-doc tool" title="Whiteout: drag over an area to erase it (W)"><svg viewBox="0 0 24 24"><path d="m7 21-4-4L14 6l6 6-8 9z"/><path d="M11 21h10"/></svg><span>Whiteout</span></button>
     <button data-tool="image" class="needs-doc tool" title="Image / signature: pick a picture, then click or drag on the page (I)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 17-5-5-9 8"/></svg><span>Image</span></button>
+    <button data-tool="markup" class="needs-doc tool" title="Mark up and measure: clouds, arrows, shapes, text, notes, lengths and areas (M)"><svg viewBox="0 0 24 24"><path d="M7 17a3 3 0 0 1-1-5.8A3.5 3.5 0 0 1 12 8a3.5 3.5 0 0 1 6 2.2A3 3 0 0 1 17 17z"/><path d="M4 21h7"/></svg><span>Mark up</span></button>
   </div>
 
   <div class="group">
@@ -192,23 +193,32 @@
 <input id="fontFilesInput" type="file" accept=".ttf,.otf,.ttc,.otc,font/ttf,font/otf,font/collection,font/sfnt,application/x-font-ttf" multiple hidden>
 <input id="fontFolderInput" type="file" webkitdirectory multiple hidden>
 
-<script src="docstore.js?v=002c4a6824"></script>
-<script src="docs.js?v=002c4a6824"></script>
-<script src="app.js?v=002c4a6824"></script>
-<script src="move.js?v=002c4a6824"></script>
-<script src="place.js?v=002c4a6824"></script>
-<script src="remove.js?v=002c4a6824"></script>
-<script src="pro.js?v=002c4a6824"></script>
-<script src="protools.js?v=002c4a6824"></script>
-<script src="start.js?v=002c4a6824"></script>
-<script src="reduce.js?v=002c4a6824"></script>
-<script src="files.js?v=002c4a6824"></script>
-<script src="active.js?v=002c4a6824"></script>
-<script src="tools.js?v=002c4a6824"></script>
-<script src="sign.js?v=002c4a6824"></script>
-<script src="redact.js?v=002c4a6824"></script>
-<script src="ocr.js?v=002c4a6824"></script>
-<script src="legacy.js?v=002c4a6824"></script>
-<script src="fit.js?v=002c4a6824"></script>
+<script src="docstore.js?v=74bc88e2ca"></script>
+<script src="docs.js?v=74bc88e2ca"></script>
+<script src="app.js?v=74bc88e2ca"></script>
+<script src="move.js?v=74bc88e2ca"></script>
+<script src="place.js?v=74bc88e2ca"></script>
+<script src="remove.js?v=74bc88e2ca"></script>
+<script src="pro.js?v=74bc88e2ca"></script>
+<script src="protools.js?v=74bc88e2ca"></script>
+<script src="start.js?v=74bc88e2ca"></script>
+<script src="reduce.js?v=74bc88e2ca"></script>
+<script src="files.js?v=74bc88e2ca"></script>
+<script src="active.js?v=74bc88e2ca"></script>
+<script src="tools.js?v=74bc88e2ca"></script>
+<script src="markup.js?v=74bc88e2ca"></script>
+<script src="measure.js?v=74bc88e2ca"></script>
+<script src="comments.js?v=74bc88e2ca"></script>
+<script src="compare.js?v=74bc88e2ca"></script>
+<script src="merge.js?v=74bc88e2ca"></script>
+<script src="install.js?v=74bc88e2ca"></script>
+<script src="collab.js?v=74bc88e2ca"></script>
+<script src="esign.js?v=74bc88e2ca"></script>
+<script src="gdrive.js?v=74bc88e2ca"></script>
+<script src="sign.js?v=74bc88e2ca"></script>
+<script src="redact.js?v=74bc88e2ca"></script>
+<script src="ocr.js?v=74bc88e2ca"></script>
+<script src="legacy.js?v=74bc88e2ca"></script>
+<script src="fit.js?v=74bc88e2ca"></script>
 </body>
 </html>

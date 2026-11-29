@@ -43,5 +43,10 @@
     "client": "ca-pub-8712505359897234",
     "slot": "",
     "consent": "google"
+  },
+  "google": {
+    "clientId": "",
+    "apiKey": "",
+    "appId": ""
   }
 }

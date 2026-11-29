@@ -28,7 +28,7 @@ const calls = new Map();
 let engineReady = null;
 function startEngine() {
   engineReady = new Promise((resolve, reject) => {
-    try { engineWorker = new Worker("worker.js?v=002c4a6824", { type: "module" }); }
+    try { engineWorker = new Worker("worker.js?v=74bc88e2ca", { type: "module" }); }
     catch (e) { reject(new Error("This browser cannot run the editor (no module workers). Please update it.")); return; }
     const failed = (msg) => reject(new Error("The PDF engine failed to start" + (msg ? ": " + msg : "") + ". Reload the page, or try an up-to-date Chrome, Edge, Firefox or Safari."));
     const timer = setTimeout(() => failed("it took too long"), 60000);
@@ -172,6 +172,7 @@ function loadDoc(info, fresh) {
   if (fresh) { S.zoom = fitZoom(FIT_MAX); S.autoFit = true; }
   buildPages();
   buildThumbs();
+  if (window.MARKS) MARKS.load(info.markups || [], info.scales || {});
   updateButtons();
   $("#viewer").scrollTop = 0;
   if (!$("#findPanel").hidden && $("#findInput").value) runFind();
@@ -182,6 +183,7 @@ async function saveFile() {
   if (window.DOCS && DOCS.isOpen()) return DOCS.save();
   if (!S.doc) return;
   if (window.ACTIVE) await ACTIVE.remove(false);                         // never pass on scripts, launch actions...
+  if (window.GDRIVE && GDRIVE.cfg && S.driveFile && await GDRIVE.save()) return;   // opened from Google Drive: saved back there
   if (window.FILES && await FILES.save()) return;                          // saved into the file that was opened
   await closeEditor(true);
   await busy(async () => {
@@ -226,8 +228,9 @@ function updateButtons() {
   const has = !!S.doc;
   $$(".needs-doc").forEach(b => (b.disabled = !has));
   if (window.DOCS && DOCS.isOpen()) $$(".doc-ok").forEach(b => (b.disabled = false));      // a Word or LibreOffice document is open
-  $("#btnUndo").disabled = !has || !S.doc.canUndo;
-  $("#btnRedo").disabled = !has || !S.doc.canRedo;
+  const mk = window.MARKS;
+  $("#btnUndo").disabled = !has || !(mk ? mk.canUndo() || (S.doc.canUndo && !mk.hist.undo.length && !mk.hist.redo.length) : S.doc.canUndo);
+  $("#btnRedo").disabled = !has || !(mk ? mk.canRedo() : S.doc.canRedo);
   $("#btnZoomLabel").textContent = Math.round(S.zoom * 100) + "%";
 }
 
@@ -236,6 +239,7 @@ function applyInfo(info) {
   const old = S.doc;
   S.doc = info;
   S.dirty = true;
+  if (window.MARKS) MARKS.engineChanged(info);        // one step in the history shared with the markups
   if (window.FILES) FILES.afterChange();
   const sameLayout = old && old.pages.length === info.pages.length &&
     old.pages.every((p, i) => p.w === info.pages[i].w && p.h === info.pages[i].h);
@@ -286,6 +290,7 @@ function buildPages() {
       <div class="layer"><div class="spans"></div><div class="hits"></div></div><div class="pnum">${i + 1} / ${S.doc.pages.length}</div>`;
     bindLayer(el, i);
     box.appendChild(el);
+    if (window.MARKS) MARKS.mount(el, i);               // markups and measurements drawn over the page
     pageObserver.observe(el);
   });
   for (let i = 0; i < Math.min(2, S.doc.pages.length); i++) { pageEl(i)._visible = true; loadPage(i); }
@@ -368,6 +373,7 @@ function setZoom(z, anchorY) {
   setZoom.t = setTimeout(() => $$("#pages .page").forEach(el => el._visible && loadPage(+el.dataset.i)), 120);
   drawHits();
   updateButtons();
+  if (window.MARKS) MARKS.redraw();
   if (window.PLACE) PLACE.redraw();
   if (window.REDACT && REDACT.on) REDACT.redraw();
   if (window.REMOVE) REMOVE.clear();
@@ -515,7 +521,9 @@ async function pageAction(act, i) {
     if (!ok) return;
   }
   await busy(async () => {
+    const size = S.doc.pages[i];
     const info = await call("pageOp", act, i, 90);
+    if (window.MARKS) MARKS.pagesChanged(act, i, null, size);   // the markups follow their page
     applyInfo(info);
     if (act === "rotate") scrollToPage(i);
   });
@@ -543,7 +551,7 @@ function bindThumbDrag(t) {
     if (dragFrom < to) to -= 1;
     const from = dragFrom;
     if (to === from) return;
-    await busy(async () => applyInfo(await call("pageOp", "move", from, 90, to)));
+    await busy(async () => { const info = await call("pageOp", "move", from, 90, to); if (window.MARKS) MARKS.pagesChanged("move", from, to); applyInfo(info); });
   });
 }
 
@@ -771,7 +779,7 @@ async function closeEditorNow(commit) {
     applyInfo(info);
     // letters drawn with a look-alike font: explain once why the computer's fonts help, then redo it with them
     if (!moveOnly && /Liberation|Carlito|Caladea|DejaVu/.test(info.font || "") && !st.fontKey)
-      setTimeout(() => maybeFontIntro(sp.family, async () => { applyInfo(await call("undo")); applyInfo(await call("editSpan", body.page, body.span, body.expected, body.text, body)); }), 400);
+      setTimeout(() => maybeFontIntro(sp.family, async () => { if (window.MARKS) MARKS.dropLastEngine(); S._histBusy = true; try { applyInfo(await call("undo")); } finally { S._histBusy = false; } applyInfo(await call("editSpan", body.page, body.span, body.expected, body.text, body)); }), 400);
     if (st.fit && info.size && info.size < sp.size) toast(`Text shrunk to ${info.size} pt to fit`);
   });
   // keep the box until the new render has arrived, so the page doesn't flash
@@ -1060,8 +1068,13 @@ function noteFonts(r) {
 async function undoRedo(which) {
   if (!S.doc) return;
   if (S.ed) { closeEditor(false); return; }
-  if (which === "undo" ? !S.doc.canUndo : !S.doc.canRedo) return;
-  await busy(async () => applyInfo(await call(which)));
+  // markups and page edits share one history (markup.js), undone in the order they were made
+  if (window.MARKS && (which === "undo" ? MARKS.canUndo() : MARKS.canRedo())) { await busy(() => MARKS.undoRedo(which)); updateButtons(); }
+  else {
+    if (which === "undo" ? !S.doc.canUndo : !S.doc.canRedo) return;
+    if (window.MARKS && which === "redo") return;
+    await busy(async () => { S._histBusy = true; try { applyInfo(await call(which)); } finally { S._histBusy = false; } });
+  }
   if (!$("#findPanel").hidden && $("#findInput").value) runFind(true);
 }
 
@@ -1069,7 +1082,9 @@ async function mergeFile(file) {
   if (!file || !S.doc) return;
   await busy(async () => {
     const before = S.doc.pages.length;
-    applyInfo(await call("merge", new Uint8Array(await file.arrayBuffer())));
+    const info = await call("merge", new Uint8Array(await file.arrayBuffer()));
+    if (window.MARKS) MARKS.adopt(info.newMarkups, info.newScales);   // markups of the added pages
+    applyInfo(info);
     toast(`Added ${S.doc.pages.length - before} page(s) from “${file.name}” at the end`);
     scrollToPage(before);
   });
@@ -1210,6 +1225,7 @@ function init() {
     else if (k === "w") setTool("erase");
     else if (k === "i") setTool("image");
     else if (k === "r" && window.REDACT) REDACT.start();
+    else if (k === "m" && window.MARKS) setTool("markup");
     else if (e.key === "Escape" && !$("#findPanel").hidden) closeFind();
     else if (e.key === "Alt") document.body.classList.add("show-boxes");
   });
@@ -1607,7 +1623,12 @@ async function closePdf(closing) {
     await closeEditor(false);
     if (S.dirty && !(await modal(closing ? { title: "Close this PDF?", text: "Your edits have not been saved and will be lost.", ok: "Close" }
                                          : { title: "Open another file?", text: `Your edits to “${S.doc.name}” have not been saved. They will be lost.`, ok: "Open anyway" }))) return false;
+    if (S.tool === "markup") setTool("edit");
+    if (window.COLLAB && COLLAB.active) COLLAB.leave(true);
+    if (window.COMPARE) COMPARE.close();
     await call("discard");
+    if (window.MARKS) { MARKS.list = []; MARKS.scales = {}; MARKS.sel = null; MARKS.hist = { undo: [], redo: [] }; }
+    if (window.COMMENTS) COMMENTS.close();
     S.doc = null; S.dirty = false; S.hits = [];
     document.body.classList.remove("has-doc");
     $("#pages").innerHTML = ""; $("#thumbs").innerHTML = "";

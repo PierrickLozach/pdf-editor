@@ -18,12 +18,15 @@ const orig = mupdf.Document.openDocument(raw, "application/pdf");
 ok(orig.loadPage(0).getAnnotations().some((a) => a.getType() === "Stamp") && !/APPROVED/.test(orig.loadPage(0).toStructuredText().asText()), "fixture: APPROVED is drawn by a Stamp annotation, not page text");
 ok(redPx(orig, STAMP) > 500, "fixture: the red APPROVED is visible");
 
-const e = mk(); e.open(raw, "stamp-text.pdf");
+const e = mk(); const opened = e.open(raw, "stamp-text.pdf");
 const pg = e.s.doc.loadPage(0);
-ok(diff(px(orig), px(e.s.doc)) === 0, "opening: the page looks exactly the same");
+// the sticky note becomes an editable markup (drawn by the editor, written back on save): the saved page looks the same
+const again = mupdf.Document.openDocument(e.export(), "application/pdf");
+ok(diff(px(orig), px(again)) < 1500, "opening and saving: the page looks the same (" + diff(px(orig), px(again)) + " values differ, the note's icon redrawn)");
 ok(/APPROVED/.test(pg.toStructuredText().asText()), "opening: APPROVED is now page text");
 const types = pg.getAnnotations().map((a) => a.getType());
-ok(!types.includes("Stamp") && types.includes("Text") && types.includes("Highlight") && pg.getLinks().length === 1, "opening: the comment, the highlight and the link are kept: " + types.join(", "));
+ok(!types.includes("Stamp") && opened.markups.some((m) => m.type === "note") && types.includes("Highlight") && pg.getLinks().length === 1 && again.loadPage(0).getAnnotations().some((a) => a.getType() === "Text"),
+  "opening: the comment (now a markup, saved again as a note), the highlight and the link are kept: " + types.join(", "));
 ok(!e.info().canUndo, "opening: nothing to undo, nothing changed for the user");
 
 // whiteout over the stamp (editor coordinates: from the top)

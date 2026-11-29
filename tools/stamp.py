@@ -33,6 +33,8 @@ sub("index.html", r'src="legacy\.js(\?v=[0-9a-f]+)?"', f'src="legacy.js?v={v}"')
 sub("index.html", r'src="fit\.js(\?v=[0-9a-f]+)?"', f'src="fit.js?v={v}"')
 sub("index.html", r'src="reduce\.js(\?v=[0-9a-f]+)?"', f'src="reduce.js?v={v}"')
 sub("index.html", r'src="i18n\.js(\?v=[0-9a-f]+)?"', f'src="i18n.js?v={v}"')
+# every other script of the editor page
+p = WEB / "index.html"; p.write_text(re.sub(r'src="([a-z0-9]+)\.js\?v=[0-9a-f]+"', lambda m: f'src="{m.group(1)}.js?v={v}"', p.read_text()))
 sub("app.js", r'new Worker\("worker\.js(\?v=[0-9a-f]+)?"', f'new Worker("worker.js?v={v}"')
 sub("worker.js", r'from "\./engine\.js(\?v=[0-9a-f]+)?"', f'from "./engine.js?v={v}"')
 sub("worker.js", r'"fonts/fonts\.json(\?v=[0-9a-f]+)?"', f'"fonts/fonts.json?v={v}"')

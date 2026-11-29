@@ -10,7 +10,7 @@
   // what goes into the "⋯" menu first; Pages, Save, Undo and Edit text always stay in the toolbar
   // (with a PDF open, Open is less useful than Whiteout and Add text: the start screen has its own big button)
   const ORDER = ["#btnFonts", "#btnLang", "#btnFind", "#btnRedo", "#btnDownload", "#btnTools",
-                 '[data-tool="image"]', "#btnOpen", '[data-tool="erase"]', '[data-tool="add"]'];
+                 '[data-tool="image"]', '[data-tool="markup"]', "#btnOpen", '[data-tool="erase"]', '[data-tool="add"]'];
 
   /* ---------------------------------------------------------------- the "⋯" button and its menu */
   const group = document.createElement("div");
