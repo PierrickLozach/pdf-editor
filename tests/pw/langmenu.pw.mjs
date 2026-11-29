@@ -23,7 +23,7 @@ for (const [name, engine] of [["chromium", chromium], ["firefox", firefox], ["we
     await p.evaluate(async () => {
       const sp = await call("pageText", 0), t = sp.find((x) => x.text.trim() === "Blue Harbor Consulting");
       applyInfo(await call("editSpan", 0, t.id, t.text, "Blue Lake Consulting"));
-      setZoom(2.2);
+      zoomBy(2.2);                 // as the zoom buttons do: the page stops following the window width
     });
     await sleep(400);
     await p.evaluate(() => { document.querySelector("#viewer").scrollTop = 300; });

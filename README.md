@@ -69,6 +69,13 @@ the migration `v1-live`: the first `npm run deploy` creates them. Nothing else t
    `/app/google.json`, allows Google's sign-in and picker in the editor's Content-Security-Policy (only then) and sets
    `Cross-Origin-Opener-Policy: same-origin-allow-popups` on `/app/` for Google's sign-in window.
 
+**Offline.** `tools/offline.py` (the same file as Quickpho.to's and Quickcli.ps') writes `/sw.js` and `/offline.js` at the
+end of every build: the pages and the editor (about 26 MB) are kept in the browser on the first visit, the Word editor
+and text recognition (124 MB) when first used or with the start screen's "Keep" button. `/api/` and `/lib/` always go
+to the network; live review and signature requests need it. Test: `QP_SITE=http://127.0.0.1:8789 QP_CHECK=pdf
+QP_LANGKEY=pdfe.lang QP_FIXTURE=$PWD/../fixtures/demo-invoice.pdf node tests/pw/offline-sw.pw.mjs chrome|firefox|webkit`.
+Tests that mock network calls with routes need `newContext({ serviceWorkers: "block" })` (WebKit).
+
 **Tests.** `tests/pw/markup.pw.mjs` (markups, measures, comments, compare, merge, the app's file opening),
 `tests/pw/gdrive.pw.mjs` (Google simulated), `tests/pw/live.pw.mjs` (two people in a live review, then a signature
 request signed by a third, against `wrangler dev` on port 8789). Fixtures: `tests/fixtures/floor-plan.pdf`

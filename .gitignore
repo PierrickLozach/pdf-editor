@@ -32,6 +32,8 @@
 !/tests/pw/markup.pw.mjs
 !/tests/pw/gdrive.pw.mjs
 !/tests/pw/live.pw.mjs
+!/tests/pw/offline-sw.pw.mjs
+!/tests/pw/langmenu.pw.mjs
 !/tests/pw/i18n.pw.mjs
 !/tests/pw/security.pw.mjs
 !/tests/pw/shots.mjs

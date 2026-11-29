@@ -28,7 +28,7 @@ const calls = new Map();
 let engineReady = null;
 function startEngine() {
   engineReady = new Promise((resolve, reject) => {
-    try { engineWorker = new Worker("worker.js?v=74bc88e2ca", { type: "module" }); }
+    try { engineWorker = new Worker("worker.js?v=bb1dbef53f", { type: "module" }); }
     catch (e) { reject(new Error("This browser cannot run the editor (no module workers). Please update it.")); return; }
     const failed = (msg) => reject(new Error("The PDF engine failed to start" + (msg ? ": " + msg : "") + ". Reload the page, or try an up-to-date Chrome, Edge, Firefox or Safari."));
     const timer = setTimeout(() => failed("it took too long"), 60000);
@@ -353,7 +353,7 @@ function refreshPage(i) {
 /** "Fit": the pages follow the window's width (resizing, turning a phone) until the person zooms. */
 const FIT_MAX = 1.6;
 function fitToWidth() { if (!S.doc) return; setZoom(fitZoom(FIT_MAX)); S.autoFit = true; }
-function zoomBy(z, anchorY) { S.autoFit = false; setZoom(z, anchorY); }
+function zoomBy(z, anchorY) { S.autoFit = false; S.zoomW = $("#viewer").clientWidth; setZoom(z, anchorY); }   // the width the person chose this zoom at
 
 function setZoom(z, anchorY) {
   if (!S.doc) return;
@@ -1173,13 +1173,14 @@ function init() {
   new ResizeObserver(() => {
     const w = v.clientWidth;
     if (!S.doc || !w || Math.abs(w - lastW) < 2) { lastW = w || lastW; return; }
-    const narrower = w < lastW; lastW = w;
+    const narrower = w < lastW - 24; lastW = w;        // a scrollbar coming or going (15 px) is not a narrower window
     clearTimeout(v._fitT);
     v._fitT = setTimeout(() => {
       if (!S.doc) return;
       const fit = fitZoom(FIT_MAX), widest = Math.max(...S.doc.pages.map((p) => p.w)) * S.zoom;
       if (S.autoFit) { if (Math.abs(fit - S.zoom) > 0.005) { setZoom(fit); S.autoFit = true; } }
-      else if (narrower && widest > v.clientWidth) fitToWidth();
+      // a zoom the person chose stays, unless the window became clearly narrower than when they chose it
+      else if (narrower && widest > v.clientWidth && v.clientWidth < (S.zoomW || Infinity) - 24) fitToWidth();
     }, 80);
   }).observe(v);
   // two fingers on a touch screen: zoom the pages (not the whole interface)
@@ -1505,7 +1506,7 @@ async function changeLanguage(code) {
   if (S.doc) {
     await closeEditor(true);
     const ok = await call("keepForReload", !!S.dirty).catch(() => false);
-    if (ok) try { sessionStorage.setItem(REOPEN, JSON.stringify({ name: S.doc.name, zoom: S.zoom, autoFit: !!S.autoFit, top: $("#viewer").scrollTop, left: $("#viewer").scrollLeft, dirty: !!S.dirty })); } catch (e) {}
+    if (ok) try { sessionStorage.setItem(REOPEN, JSON.stringify({ name: S.doc.name, zoom: S.zoom, autoFit: !!S.autoFit, zoomW: S.zoomW || $("#viewer").clientWidth, top: $("#viewer").scrollTop, left: $("#viewer").scrollLeft, dirty: !!S.dirty })); } catch (e) {}
   }
   I18N.set(code);
 }
@@ -1516,7 +1517,7 @@ async function reopenAfterLanguage() {
   try {
     const info = await call("restore");
     if (info.name !== r.name) return false;
-    S.zoom = r.zoom; S.autoFit = !!r.autoFit;
+    S.zoom = r.zoom; S.autoFit = !!r.autoFit; S.zoomW = r.zoomW;
     loadDoc(info, false);
     if (window.FILES && FILES.reattach) await FILES.reattach(r.dirty); else S.dirty = r.dirty;
     requestAnimationFrame(() => { $("#viewer").scrollTop = r.top; $("#viewer").scrollLeft = r.left; });

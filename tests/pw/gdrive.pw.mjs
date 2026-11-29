@@ -40,7 +40,8 @@ for (const [name, engine] of [["chromium", chromium], ["firefox", firefox], ["we
       await ctx.close();
     }
     // 2. set up (google.json), Google simulated
-    const ctx = await browser.newContext({ viewport: { width: 1300, height: 860 }, bypassCSP: true });
+    // Google is simulated with routes: WebKit cannot route the requests of a page a service worker controls
+    const ctx = await browser.newContext({ viewport: { width: 1300, height: 860 }, bypassCSP: true, serviceWorkers: "block" });
     await ctx.addInitScript(() => { localStorage.setItem("pdfe.fontIntroSeen", "1"); localStorage.setItem("pdfe.coachSeen", "1"); window.PDFE_STATS_TEST = 1; });
     await ctx.route("**/google.json", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ clientId: "123-abc.apps.googleusercontent.com", apiKey: "AIzaTEST", appId: "123" }) }));
     await ctx.route("https://accounts.google.com/gsi/client", (r) => r.fulfill({ contentType: "text/javascript", body: FAKE_GSI }));
