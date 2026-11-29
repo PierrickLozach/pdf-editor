@@ -1568,6 +1568,39 @@ function bindWebExtras() {
   // the PDF, for docs.js: a document replaces it, after asking about unsaved edits
   window.PDFDOC = { isOpen: () => !!S.doc, close: () => closePdf(false) };
   $("#btnClose").onclick = () => closePdf(true);
+  watchCloseButton();
+}
+
+/** The round "Close this PDF" button floats over the top corner of the document. Whatever opens where
+ *  it sits (a panel, a floating bar, a toolbar menu, the line being edited, a signature being placed)
+ *  must stay usable: the button steps aside (hidden, not clickable) while it is there. */
+const CLOSE_RIVALS = "#findPanel, #editorBar, #removeBar, .redact-bar, #cmpPanel, .tools-menu, .dlg, #modal, .editbox, .edgrip, .placer, .ff-input, .rm-sel, .rm-handle";
+function dodgeClose() {
+  const c = $("#btnClose");
+  if (!c) return;
+  const a = c.getBoundingClientRect();
+  let hit = false;
+  if (S.doc && a.width) {
+    for (const el of document.querySelectorAll(CLOSE_RIVALS)) {
+      if (el.hidden || el.closest("[hidden]")) continue;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || r.right <= a.left - 4 || r.left >= a.right + 4 || r.bottom <= a.top - 4 || r.top >= a.bottom + 4) continue;
+      const s = getComputedStyle(el);
+      if (s.display === "none" || s.visibility === "hidden") continue;
+      hit = true; break;
+    }
+    // too little room beside a panel covering the window (a very narrow phone)
+    if (!hit && (a.left < 4 || a.right > innerWidth - 4)) hit = true;
+  }
+  document.body.classList.toggle("close-dodge", hit);
+}
+function watchCloseButton() {
+  let queued = false;
+  const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; dodgeClose(); }); };
+  new MutationObserver(later).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "style", "class"] });
+  document.addEventListener("scroll", later, true);
+  window.addEventListener("resize", later);
+  later();
 }
 async function closePdf(closing) {
     if (!S.doc) return true;
