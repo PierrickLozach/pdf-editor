@@ -28,7 +28,7 @@ const calls = new Map();
 let engineReady = null;
 function startEngine() {
   engineReady = new Promise((resolve, reject) => {
-    try { engineWorker = new Worker("worker.js?v=668d9379d0", { type: "module" }); }
+    try { engineWorker = new Worker("worker.js?v=002c4a6824", { type: "module" }); }
     catch (e) { reject(new Error("This browser cannot run the editor (no module workers). Please update it.")); return; }
     const failed = (msg) => reject(new Error("The PDF engine failed to start" + (msg ? ": " + msg : "") + ". Reload the page, or try an up-to-date Chrome, Edge, Firefox or Safari."));
     const timer = setTimeout(() => failed("it took too long"), 60000);
@@ -1097,7 +1097,8 @@ function localKeys(root = document) {
   for (const el of root.querySelectorAll("[title]")) {
     const t = el.title;
     if (!/[⌘⇧]/.test(t)) continue;
-    el.title = t.replace(/ \/ Ctrl\+[A-Z]/, "").replace(/⇧⌘/g, "Ctrl+Shift+").replace(/⌘/g, "Ctrl+");
+    // "⌘S / Ctrl+S" (or "/ Strg+S" in German): keep the translator's own key name, drop the Mac one
+    el.title = t.replace(/[⇧⌘]+[A-Z0-9] \/ /g, "").replace(/⇧⌘/g, "Ctrl+Shift+").replace(/⌘/g, "Ctrl+");
     if (el.getAttribute("aria-label")) el.setAttribute("aria-label", el.title);
   }
 }

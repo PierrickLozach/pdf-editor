@@ -7,9 +7,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23e5322d'/><circle cx='15.5' cy='15.5' r='6.5' fill='none' stroke='white' stroke-width='3'/><path d='M18.5 18.5 23.5 23.5' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>">
-<script src="/assets/stats.js?v=668d9379d0" defer></script>
-<script src="i18n.js?v=668d9379d0"></script>
-<link rel="stylesheet" href="style.css?v=668d9379d0">
+<script src="/assets/stats.js?v=002c4a6824" defer></script>
+<script src="i18n.js?v=002c4a6824"></script>
+<link rel="stylesheet" href="style.css?v=002c4a6824">
 <meta name="description" content="Free editor for PDFs and Word documents that runs entirely in your browser: edit PDF text with the original font, find and replace, white-out, images, pages; open and save Word and LibreOffice files. Your files are never uploaded.">
 <meta name="theme-color" content="#e5322d">
 </head>
@@ -19,7 +19,7 @@
   <div class="brand"><span class="logo">Q</span><span id="docName">Quicktou.ch</span></div>
 
   <div class="group">
-    <button id="btnOpen" title="Open a PDF, Word or LibreOffice file (⌘O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Open</span></button>
+    <button id="btnOpen" title="Open a PDF, Word or LibreOffice file (⌘O / Ctrl+O)"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Open</span></button>
     <button id="btnSave" class="needs-doc doc-ok" title="Save the edited PDF (⌘S / Ctrl+S)"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg><span>Save</span></button>
     <button id="btnDownload" class="needs-doc doc-ok" title="Download a copy of the edited PDF: the file you opened is not changed"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 19h14"/></svg><span>Download copy</span></button>
   </div>
@@ -37,7 +37,7 @@
   </div>
 
   <div class="group">
-    <button id="btnFind" class="needs-doc" title="Find & replace (⌘F)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><span>Find &amp; replace</span></button>
+    <button id="btnFind" class="needs-doc" title="Find & replace (⌘F / Ctrl+F)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg><span>Find &amp; replace</span></button>
     <button id="btnLang" title="Language" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg><span data-noi18n id="btnLangName">English</span></button>
     <button id="btnFonts" title="Fonts from this computer: edit with the same fonts as the original"><svg viewBox="0 0 24 24"><path d="M3 19 8.5 5h1L15 19M5 14h7"/><path d="M15.5 12.5c.6-1 1.6-1.5 2.8-1.5 1.8 0 2.7 1 2.7 2.8V19m0-3.6c-.9-.4-1.9-.6-2.8-.6-1.6 0-2.7.8-2.7 2.1 0 1.2.9 2.1 2.3 2.1 1.4 0 2.6-.8 3.2-2"/></svg><span>Fonts</span></button>
   </div>
@@ -192,23 +192,23 @@
 <input id="fontFilesInput" type="file" accept=".ttf,.otf,.ttc,.otc,font/ttf,font/otf,font/collection,font/sfnt,application/x-font-ttf" multiple hidden>
 <input id="fontFolderInput" type="file" webkitdirectory multiple hidden>
 
-<script src="docstore.js?v=668d9379d0"></script>
-<script src="docs.js?v=668d9379d0"></script>
-<script src="app.js?v=668d9379d0"></script>
-<script src="move.js?v=668d9379d0"></script>
-<script src="place.js?v=668d9379d0"></script>
-<script src="remove.js?v=668d9379d0"></script>
-<script src="pro.js?v=668d9379d0"></script>
-<script src="protools.js?v=668d9379d0"></script>
-<script src="start.js?v=668d9379d0"></script>
-<script src="reduce.js?v=668d9379d0"></script>
-<script src="files.js?v=668d9379d0"></script>
-<script src="active.js?v=668d9379d0"></script>
-<script src="tools.js?v=668d9379d0"></script>
-<script src="sign.js?v=668d9379d0"></script>
-<script src="redact.js?v=668d9379d0"></script>
-<script src="ocr.js?v=668d9379d0"></script>
-<script src="legacy.js?v=668d9379d0"></script>
-<script src="fit.js?v=668d9379d0"></script>
+<script src="docstore.js?v=002c4a6824"></script>
+<script src="docs.js?v=002c4a6824"></script>
+<script src="app.js?v=002c4a6824"></script>
+<script src="move.js?v=002c4a6824"></script>
+<script src="place.js?v=002c4a6824"></script>
+<script src="remove.js?v=002c4a6824"></script>
+<script src="pro.js?v=002c4a6824"></script>
+<script src="protools.js?v=002c4a6824"></script>
+<script src="start.js?v=002c4a6824"></script>
+<script src="reduce.js?v=002c4a6824"></script>
+<script src="files.js?v=002c4a6824"></script>
+<script src="active.js?v=002c4a6824"></script>
+<script src="tools.js?v=002c4a6824"></script>
+<script src="sign.js?v=002c4a6824"></script>
+<script src="redact.js?v=002c4a6824"></script>
+<script src="ocr.js?v=002c4a6824"></script>
+<script src="legacy.js?v=002c4a6824"></script>
+<script src="fit.js?v=002c4a6824"></script>
 </body>
 </html>

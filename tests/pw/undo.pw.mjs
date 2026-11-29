@@ -163,7 +163,25 @@ async function run(name, engine) {
       await sleep(300);
       const tips = await wp.evaluate(() => [document.querySelector("#btnUndo").title, document.querySelector("#btnRedo").title, document.querySelector("#btnSave").title]);
       ok(tips[0] === "Annuler (Ctrl+Z)" && tips[1] === "Rétablir (Ctrl+Shift+Z)" && !/⌘/.test(tips[2]), "Windows, in French: “" + tips.join("”, “") + "”");
+      const wtips = await wp.evaluate(() => ["#btnOpen", "#btnFind", "#btnSave"].map((s) => document.querySelector(s).title));
+      ok(/\(Ctrl\+O\)$/.test(wtips[0]) && /\(Ctrl\+F\)$/.test(wtips[1]) && /\(Ctrl\+S\)$/.test(wtips[2]), "Windows: Open, Find & replace and Save show Ctrl only: “" + wtips.join("”, “") + "”");
       await wc.close();
+      // German on Windows: the translated key name (Strg), never "Ctrl+O / Strg+O"
+      const gc = await browser.newContext({ userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36", locale: "de-DE" });
+      await gc.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Win32" }));
+      const gp = await gc.newPage();
+      await gp.goto(URL0);
+      await gp.waitForFunction(() => document.body.classList.contains("engine-ready") && !document.documentElement.classList.contains("i18n-wait"), null, { timeout: 60000 });
+      await sleep(300);
+      const gtips = await gp.evaluate(() => ["#btnOpen", "#btnFind", "#btnSave"].map((s) => document.querySelector(s).title));
+      ok(/\(Strg\+O\)$/.test(gtips[0]) && /\(Strg\+F\)$/.test(gtips[1]) && /\(Strg\+S\)$/.test(gtips[2]) && !/⌘|Ctrl/.test(gtips.join()), "Windows, in German: “" + gtips.join("”, “") + "”");
+      await gc.close();
+    }
+    // ---------------------------------------------------------------- a Mac: both shortcuts in the three hints, like Save
+    {
+      const mtips = await page.evaluate(() => ["#btnOpen", "#btnFind", "#btnSave"].map((s) => document.querySelector(s).title));
+      const mac = await page.evaluate(() => MAC_KEYS);
+      ok(!mac || (/⌘O \/ Ctrl\+O/.test(mtips[0]) && /⌘F \/ Ctrl\+F/.test(mtips[1]) && /⌘S \/ Ctrl\+S/.test(mtips[2])), "Mac: Open, Find & replace and Save list ⌘ and Ctrl: “" + mtips.join("”, “") + "”");
     }
     ok(errs.length === 0, "no script errors " + errs.slice(0, 3).join(" | "));
   } catch (e) {
