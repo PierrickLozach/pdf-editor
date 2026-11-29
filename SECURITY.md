@@ -58,11 +58,40 @@ stored. Requests from other origins, bots, automated browsers, Do Not Track / Gl
 page's opt-out are not counted; only known pages and events are accepted, with a cap on distinct values per day.
 `/api/stats` answers 404 without the key (`wrangler secret put STATS_KEY`, compared in constant time).
 
+## Review of 29/11/2026 (OWASP Top 10:2025, live review, eSign)
+
+Scans: Semgrep (OWASP Top 10, JavaScript, XSS, secrets), Gitleaks over the whole history (no secret), OSV-Scanner and
+`npm audit` (no known vulnerability; only the local `.venv` held old pip parts, never published), live headers checked.
+Fixed:
+- **eSign (A08):** the signer sends back only the signature picture (checked: PNG or JPEG, at most 1 MB, fingerprint)
+  and the name; the sender's browser places them on its own copy of the PDF it sent, with the server's time. A signer
+  can no longer send back a changed document. The server accepts one part only from a signer. Requests signed before
+  this change open with a warning to compare them with the original.
+- **Active content (A08):** actions are found at any depth inside an object (a script chained in `/Next`, an
+  annotation written inside a page's `/Annots`, an action in an action), and `GoToR` (a `\\server\share` path leaks
+  Windows credentials) and `GoTo3DView` are removed too. Test: `tests/active-chain.test.mjs`.
+- **Live review (A01):** each markup belongs to who made it; a message from someone else can only add a reply or set
+  its status, never change or delete it; a whole list comes only from who sent the PDF; the PDF's part count is checked.
+- **Abuse (A06):** per-visitor limits (Workers Rate Limiting): 6 signature requests, 30 live connections, 120
+  statistics hits and 30 licence activations a minute; 40 MB per live connection every 10 seconds; leftover parts of a
+  request are deleted.
+- **Statistics (A09):** a hit without the browser's `Origin` is refused; localhost only in local tests.
+- **Licences (A01):** a free code's computer limit is counted and written in one statement (no race).
+- **Errors (A10):** the admin page no longer shows internal error text; the Worker's `/api/` answers carry nosniff,
+  HSTS, Referrer-Policy and CORP; the statistics JSON takes its key in the `Authorization` header only.
+- Dependabot waits 7 days after a release (cooldown).
+
+Checked and fine: EdenText checks the source and origin of every message on both sides; every page text from a PDF,
+a peer or a file name is escaped; the session cookies, the D1 queries and the service worker.
+
 ## Limits (known and accepted)
 
 - Anyone with access to the person's unlocked computer can open the files they can open; the browser's crash-recovery copy of the PDF
   being edited stays until “Close”.
 - The free-font CDN (jsDelivr) sees the IP address and the name of a font when one is downloaded (never the document); it can be switched off.
-- Static hosting cannot rate-limit or alert on its own; Cloudflare's network-level protections apply.
+- The free fonts from jsDelivr are pinned to a version but not to a fingerprint; they are read by MuPDF inside its
+  WebAssembly sandbox, in a worker.
+- EdenText (the Word editor) runs on the site's own origin, framed by the editor; moving it to a separate origin would
+  isolate it further.
 
 Run every check locally: `sh tests/run-all.sh` (editor, files, security) and `cd site && npm test` (site).

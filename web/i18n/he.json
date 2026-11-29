@@ -830,7 +830,11 @@
   "Completed": "הושלם",
   "Cancelled": "בוטל",
   "Mark up and measure: clouds, arrows, shapes, text, notes, lengths and areas (M)": "סימון ומדידה: עננים, חצים, צורות, טקסט, פתקים, אורכים ושטחים (M)",
-  "Pending": "ממתין"
+  "Pending": "ממתין",
+  "Sending the signature…": "שולח את החתימה…",
+  "The signature that came back is not a picture. Ask for a new signature.": "החתימה שהתקבלה אינה תמונה. בקשו חתימה חדשה.",
+  "Check this signed PDF": "בדקו את ה-PDF החתום הזה",
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "הבקשה הזו נחתמה בגרסה קודמת של Quicktou.ch, שהחזירה את כל ה-PDF מהדפדפן של החותם. השוו אותו למסמך שלכם (כלים › השוואת גרסאות) לפני שתסתמכו עליו."
  },
  "patterns": [
   [

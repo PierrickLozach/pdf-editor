@@ -4,6 +4,12 @@ updates:
   - package-ecosystem: npm
     directory: /site
     schedule: { interval: weekly }
+    # wait 7 days after a release: hijacked or broken packages are usually pulled by then
+    cooldown:
+      default-days: 7
   - package-ecosystem: npm
     directory: /tests/pw
     schedule: { interval: weekly }
+    # wait 7 days after a release: hijacked or broken packages are usually pulled by then
+    cooldown:
+      default-days: 7

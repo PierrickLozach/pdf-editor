@@ -830,7 +830,11 @@
   "Completed": "Concluído",
   "Cancelled": "Cancelado",
   "Mark up and measure: clouds, arrows, shapes, text, notes, lengths and areas (M)": "Marcar e medir: nuvens, setas, formas, texto, notas, comprimentos e áreas (M)",
-  "Pending": "Pendente"
+  "Pending": "Pendente",
+  "Sending the signature…": "Enviando a assinatura…",
+  "The signature that came back is not a picture. Ask for a new signature.": "A assinatura recebida não é uma imagem. Peça uma nova assinatura.",
+  "Check this signed PDF": "Confira este PDF assinado",
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "Esta solicitação foi assinada com uma versão anterior do Quicktou.ch, que devolvia o PDF inteiro a partir do navegador de quem assinou. Compare-o com o seu documento (Ferramentas › Comparar revisões) antes de confiar nele."
  },
  "patterns": [
   [

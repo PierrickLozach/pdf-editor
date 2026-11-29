@@ -59,6 +59,10 @@ for (const [name, engine] of [["chromium", chromium], ["firefox", firefox], ["we
     ok(await B.page.evaluate(() => MARKS.locked(MARKS.list.find((m) => m.author === "Anne"))), "Bob cannot move or delete Anne's markup");
     await B.page.evaluate(() => { const m = MARKS.list.find((x) => x.author === "Anne"); const s = MARKS.begin(); m.replies.push({ id: "r1", author: "Bob", date: new Date().toISOString(), text: "Done, fixed" }); m.status = "completed"; MARKS.commit(s); });
     ok(await A.waitFn(() => { const m = MARKS.list.find((x) => x.type === "cloud"); return m && m.status === "completed" && m.replies.some((r) => r.author === "Bob" && r.text === "Done, fixed"); }, 5000), "Anne sees Bob's reply and the status Completed");
+    // a forged change or delete of Anne's markup sent by Bob (past the interface) is ignored by Anne (OWASP A01)
+    await B.page.evaluate(() => { const m = MARKS.list.find((x) => x.author === "Anne"); MARKS.emit({ t: "put", m: { ...m, text: "HACKED", page: 0 } }); MARKS.emit({ t: "del", id: m.id }); });
+    await sleep(1500);
+    ok(await A.page.evaluate(() => { const m = MARKS.list.find((x) => x.type === "cloud"); return m && m.text === "Check the address"; }), "Anne's markup is not changed or deleted by a message Bob forged");
     // Bob draws an arrow: Anne sees it
     await B.page.evaluate(() => { MARKS.add(MARKS.newMarkup("arrow", 0, [[350, 400], [450, 330]]), false); });
     ok(await A.waitFn(() => MARKS.list.some((m) => m.type === "arrow" && m.author === "Bob"), 5000), "Anne sees Bob's arrow");
@@ -102,9 +106,17 @@ for (const [name, engine] of [["chromium", chromium], ["firefox", firefox], ["we
     await C.page.waitForSelector("#esignOk");
     await C.page.click("#esignOk .td-ok");
     ok(await C.page.evaluate(() => !document.querySelector("#esignOk .err").hidden), "signing needs the agreement box ticked");
+    // the signer can only send back the signature picture: a second part (a document) is refused by the server
+    {
+      const sid = slink.match(/#sign=([^.]+)/)[1];
+      const st = await C.page.evaluate(async (sid) => (await fetch(`/api/sign/${sid}/signed/1`, { method: "PUT", body: new Uint8Array(2000) })).status, sid);
+      ok(st === 413, "the server refuses a signer's upload beyond the signature picture (" + st + ")");
+      // a tampered page sent as the 'signature': the sender refuses what is not a picture
+      C.tamper = sid;
+    }
     await C.page.check('#esignOk input[name="agree"]');
     await C.page.click("#esignOk .td-ok");
-    ok(await C.waitFn(() => /Signed/.test(document.getElementById("esignBar").textContent), 40000), "Carl: signed and sent back");
+    ok(await C.waitFn(() => /Signed/.test(document.getElementById("esignBar").textContent), 40000), "Carl: signed and sent back" + (await C.page.evaluate(() => /Signed/.test(document.getElementById("esignBar").textContent) ? "" : " – " + document.getElementById("toast").textContent)));
     // Anne gets the signed PDF
     await A.page.evaluate(() => { ESIGN.list(); });
     ok(await A.waitFn(() => /Signed by Carl Client/.test(document.querySelector("#esignList").textContent), 20000), "Anne's list: “Signed by Carl Client” with the date");
@@ -117,6 +129,7 @@ for (const [name, engine] of [["chromium", chromium], ["firefox", firefox], ["we
     const cert = d.loadPage(1).toStructuredText().asText(), p1 = d.loadPage(0).toStructuredText().asText();
     ok(/Electronic signature certificate/.test(cert) && /Carl Client/.test(cert) && /[0-9a-f]{64}/.test(cert) && /UTC/.test(cert), "certificate page: signer, server time (UTC) and the SHA-256 fingerprint");
     ok(/Carl Client · \d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC/.test(p1), "under the signature: the name and the time");
+    ok(/NORTHWIND|Invoice|INVOICE/i.test(p1), "page 1 is the document Anne sent (built in her browser from her own copy)");
     const imgs = []; d.loadPage(0).toStructuredText("preserve-images").walk({ onImageBlock(b) { imgs.push(b); } });
     ok(imgs.length >= 1, "the signature picture is on page 1");
     ok(!C.errs.length && !A.errs.length, "no script errors" + (A.errs.concat(C.errs).length ? ": " + A.errs.concat(C.errs).join(" | ") : ""));

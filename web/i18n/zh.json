@@ -830,7 +830,11 @@
   "Completed": "已完成",
   "Cancelled": "已取消",
   "Mark up and measure: clouds, arrows, shapes, text, notes, lengths and areas (M)": "标注与测量：云形、箭头、形状、文字、便笺、长度和面积（M）",
-  "Pending": "待处理"
+  "Pending": "待处理",
+  "Sending the signature…": "正在发送签名…",
+  "The signature that came back is not a picture. Ask for a new signature.": "返回的签名不是图片。请重新请求签名。",
+  "Check this signed PDF": "请检查这份已签名的 PDF",
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "此请求是用旧版 Quicktou.ch 签署的，旧版会从签署人的浏览器发回整个 PDF。请先将其与您的文档进行比较（工具 › 比较修订版），再决定是否采信。"
  },
  "patterns": [
   [

@@ -830,7 +830,11 @@
   "Completed": "مكتمل",
   "Cancelled": "ملغى",
   "Mark up and measure: clouds, arrows, shapes, text, notes, lengths and areas (M)": "تعليق توضيحي وقياس: سحب وأسهم وأشكال ونص وملاحظات وأطوال ومساحات (M)",
-  "Pending": "قيد الانتظار"
+  "Pending": "قيد الانتظار",
+  "Sending the signature…": "جارٍ إرسال التوقيع…",
+  "The signature that came back is not a picture. Ask for a new signature.": "التوقيع الذي وصل ليس صورة. اطلب توقيعًا جديدًا.",
+  "Check this signed PDF": "تحقّق من ملف PDF الموقّع هذا",
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "وُقّع هذا الطلب بإصدار سابق من Quicktou.ch كان يعيد ملف PDF كاملًا من متصفح الموقّع. قارنه بمستندك (الأدوات › مقارنة المراجعات) قبل الاعتماد عليه."
  },
  "patterns": [
   [

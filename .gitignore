@@ -17,6 +17,7 @@
 !/tests/remove.test.mjs
 !/tests/lib.test.mjs
 !/tests/markups.test.mjs
+!/tests/active-chain.test.mjs
 !/tests/pw/
 !/tests/fixtures/
 /tests/pw/*

@@ -11,7 +11,9 @@
 //   /api/sign/<id>            GET    -> its state;  DELETE (X-Owner) -> deleted now
 //   /api/sign/<id>/meta       PUT    (X-Owner, before it is sent) the encrypted details
 //   /api/sign/<id>/doc/<i>    PUT    (X-Owner) / GET  the encrypted PDF, in parts of up to 1.5 MB
-//   /api/sign/<id>/signed/<i> PUT    (signer, while it waits for a signature) / GET  the signed PDF
+//   /api/sign/<id>/signed/0   PUT    (signer, while it waits for a signature) / GET  the signature picture (encrypted).
+//                             The signer never sends a document back: the sender's browser places the picture on
+//                             its own copy of the PDF it sent (requests signed before 29/11/2026 hold a whole PDF)
 //   /api/sign/<id>/done       POST   {parts, meta}  the signer has signed: the server's time is recorded
 //   /api/sign/<id>/decline    POST   {meta}         the signer declined
 import { DurableObject } from "cloudflare:workers";
@@ -21,6 +23,17 @@ const PART = 1.5 * 1024 * 1024, MAX_PARTS = 14;   // up to 21 MB per PDF
 const KEEP_DAYS = 14;
 const DAILY_REQUESTS = 2000;                      // new signature requests per day, for everyone (bounds the costs)
 const MAX_PEERS = 25, MAX_MSG = 900 * 1024;
+const MAX_BYTES_10S = 40 * 1024 * 1024;           // per connection: a 21 MB PDF handed to a newcomer fits, a flood does not
+const SIGNED_PARTS = 1;                           // the signature picture, sealed (at most 1.5 MB)
+
+/** Per visitor (IP address) limits, with the Workers Rate Limiting binding when it is configured (wrangler.jsonc
+ *  "ratelimits"); without it (local tests) nothing is limited here and the day's quota still applies. */
+async function tooFast(env, binding, request) {
+  const rl = env[binding];
+  if (!rl || typeof rl.limit !== "function") return false;
+  const ip = request.headers.get("CF-Connecting-IP") || "?";
+  try { const { success } = await rl.limit({ key: ip }); return !success; } catch (e) { return false; }
+}
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
 const rand = (n = 16) => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -44,10 +57,12 @@ export async function handleLive(request, env, path) {
   if ((m = /^\/api\/review\/([A-Za-z0-9_-]+)$/.exec(path))) {
     if (!ID.test(m[1])) return json({ error: "No such room" }, 404);
     if (request.headers.get("Upgrade") !== "websocket") return json({ error: "WebSocket expected" }, 426);
+    if (await tooFast(env, "RL_LIVE", request)) return json({ error: "Too many connections. Wait a minute and try again." }, 429);
     return env.REVIEW.get(env.REVIEW.idFromName(m[1])).fetch(request);
   }
   if (path === "/api/sign/new") {
     if (request.method !== "POST") return json({ error: "POST" }, 405);
+    if (await tooFast(env, "RL_SIGN", request)) return json({ error: "Too many signature requests. Wait a minute and try again." }, 429);
     const day = new Date().toISOString().slice(0, 10);
     const q = await env.SIGN.get(env.SIGN.idFromName("quota:" + day)).fetch(new Request("https://q/count", { method: "POST" }));
     if (q.status !== 200) return json({ error: "Too many signature requests today. Try again tomorrow." }, 429);
@@ -74,7 +89,7 @@ export class ReviewRoom extends DurableObject {
     const pair = new WebSocketPair();
     const id = rand(6), at = Date.now();
     this.ctx.acceptWebSocket(pair[1], [id]);
-    pair[1].serializeAttachment({ id, at, n: 0, t: at });
+    pair[1].serializeAttachment({ id, at, n: 0, t: at, b: 0 });
     const order = peers.map((ws) => ws.deserializeAttachment()).filter(Boolean).sort((a, b) => a.at - b.at).map((a) => a.id);
     pair[1].send(JSON.stringify({ sys: "welcome", you: id, peers: order }));
     for (const ws of peers) { try { ws.send(JSON.stringify({ sys: "join", peer: id })); } catch (e) {} }
@@ -85,8 +100,10 @@ export class ReviewRoom extends DurableObject {
     if (!me) return ws.close(1008, "unknown");
     // at most 300 messages in 10 seconds (cursors and markups); more closes the connection
     const now = Date.now();
-    if (now - me.t > 10000) { me.t = now; me.n = 0; }
+    if (now - me.t > 10000) { me.t = now; me.n = 0; me.b = 0; }
     if (++me.n > 300) return ws.close(1008, "too fast");
+    me.b = (me.b || 0) + (typeof msg === "string" ? msg.length : msg.byteLength || 0);
+    if (me.b > MAX_BYTES_10S) return ws.close(1008, "too much");
     ws.serializeAttachment(me);
     if (typeof msg !== "string" || msg.length > MAX_MSG) return ws.close(1009, "too large");
     let m;
@@ -150,6 +167,8 @@ export class SignBox extends DurableObject {
       const b = await request.json();
       if (typeof b.info !== "string" || b.info.length > 200000 || !(b.parts >= 1 && b.parts <= MAX_PARTS)) return json({ error: "Bad request" }, 400);
       for (let i = 0; i < b.parts; i++) if (!(await st.get("doc:" + i))) return json({ error: "The PDF is not complete" }, 400);
+      // parts beyond the PDF's own are deleted (they would only take space)
+      for (let i = b.parts; i < MAX_PARTS; i++) await st.delete("doc:" + i);
       meta.info = b.info; meta.parts = b.parts; meta.status = "sent"; meta.events.push({ t: Date.now(), e: "sent" });
       await save();
       return json({ ok: true });
@@ -157,6 +176,7 @@ export class SignBox extends DurableObject {
     if ((m = /^\/(doc|signed)\/(\d{1,2})$/.exec(p))) {
       const kind = m[1], i = +m[2];
       if (i >= MAX_PARTS) return json({ error: "Too large" }, 413);
+      if (kind === "signed" && request.method === "PUT" && i >= SIGNED_PARTS) return json({ error: "Only the signature picture is sent back. Reload the page and sign again." }, 413);
       if (request.method === "GET") {
         if (kind === "doc" && meta.status === "draft" && !isOwner) return json({ error: "Not ready" }, 404);
         const v = await st.get(kind + ":" + i);
@@ -174,7 +194,7 @@ export class SignBox extends DurableObject {
       const b = await request.json();
       if (typeof b.result !== "string" || b.result.length > 200000) return json({ error: "Bad request" }, 400);
       if (p === "/done") {
-        if (!(b.parts >= 1 && b.parts <= MAX_PARTS)) return json({ error: "Bad request" }, 400);
+        if (!(b.parts >= 1 && b.parts <= SIGNED_PARTS)) return json({ error: "Only the signature picture is sent back. Reload the page and sign again." }, 400);
         for (let i = 0; i < b.parts; i++) if (!(await st.get("signed:" + i))) return json({ error: "The signed PDF is not complete" }, 400);
         meta.signedParts = b.parts; meta.status = "signed"; meta.signedAt = Date.now();
       } else meta.status = "declined";

@@ -27,6 +27,14 @@
   // live review rooms (messages passed on, nothing kept) and signature requests (encrypted PDFs, 14 days): worker/live.js
   "durable_objects": { "bindings": [ { "name": "REVIEW", "class_name": "ReviewRoom" }, { "name": "SIGN", "class_name": "SignBox" } ] },
   "migrations": [ { "tag": "v1-live", "new_sqlite_classes": ["ReviewRoom", "SignBox"] } ],
+  // per visitor (IP) limits, counted by Cloudflare where the request lands (OWASP A06): signature requests, live review
+  // connections, statistics, licence activations and private-page sign-ins
+  "ratelimits": [
+    { "name": "RL_SIGN", "namespace_id": "1001", "simple": { "limit": 6, "period": 60 } },
+    { "name": "RL_LIVE", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RL_STATS", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } },
+    { "name": "RL_API", "namespace_id": "1004", "simple": { "limit": 30, "period": 60 } }
+  ],
   "vars": { "LANGS": "en,fr,es,pt,de,nl,it,pl,ar,he,zh,ja", "REDIRECT_OLD": "1", "FORCE_HTTPS": "1", "PUBLIC_MIN": "1" },
   "observability": { "enabled": false }
 }

@@ -83,8 +83,13 @@
       ui();
       return;
     }
-    if (msg.k === "doc-meta" && !hasDoc && docWait && !docWait.from) { docWait.from = from; docWait.meta = msg; docWait.parts = new Array(msg.parts); progress(0); return; }
+    if (msg.k === "doc-meta" && !hasDoc && docWait && !docWait.from) {
+      // a PDF of up to 21 MB, in parts of 480 KB: anything else is refused (a bad count would stop the page)
+      if (!Number.isInteger(msg.parts) || msg.parts < 1 || msg.parts > 64 || typeof msg.hash !== "string") return;
+      docWait.from = from; docWait.meta = msg; docWait.parts = new Array(msg.parts); progress(0); return;
+    }
     if (msg.k === "doc-part" && docWait && docWait.from === from) {
+      if (!Number.isInteger(msg.i) || msg.i < 0 || msg.i >= docWait.parts.length || typeof msg.b !== "string") return;
       docWait.parts[msg.i] = msg.b;
       const got = docWait.parts.filter(Boolean).length;
       progress(got / docWait.parts.length);
@@ -92,25 +97,52 @@
       return;
     }
     if (msg.k === "state" && docWait && docWait.from === from) {          // may come before the PDF is open: kept until then
+      if (!Array.isArray(msg.list)) return;
       if (docWait.ready) { MARKS.applyRemote({ t: "all", list: msg.list || [], scales: msg.scales || {} }); for (const op of docWait.ops || []) remoteOp(op); docWait = null; }
       else docWait.state = msg;
       return;
     }
-    if (msg.k === "op" && msg.op) { if (hasDoc && !docWait) remoteOp(msg.op); else if (docWait) (docWait.ops = docWait.ops || []).push(msg.op); return; }
+    // only single changes travel as "op": a whole list ("all") comes once, from who sent the PDF ("state" above)
+    if (msg.k === "op" && msg.op && ["put", "del", "scales"].includes(msg.op.t)) { msg.op.by = from; if (hasDoc && !docWait) remoteOp(msg.op); else if (docWait) (docWait.ops = docWait.ops || []).push(msg.op); return; }
     if (msg.k === "cursor") { cursor(from, p, msg); return; }
   }
   // in the order people joined: the one who has had the PDF longest answers
   const firstWithDoc = (exclude) => order.find((id) => id !== exclude && (id === me ? hasDoc : CO.peers.get(id) && CO.peers.get(id).hasDoc));
 
-  /** A markup from someone else: kept, drawn; replies made at the same time on both sides are both kept. */
+  /** A markup from someone else: kept, drawn; replies made at the same time on both sides are both kept.
+   *  Each markup belongs to who made it (OWASP A01): only they change or delete it. Anyone else can add a reply or
+   *  set its status; what they send for the rest is ignored. A markup made here belongs to this person. */
+  const owners = new Map();                // markup id -> peer id ("me" for this browser)
+  CO.ownMarkup = (id) => owners.set(id, "me");
+  const mayEdit = (cur, by) => {
+    const o = owners.get(cur.id);
+    if (o) return o === by;
+    // made before this browser joined: its author's name says whose it is (the first one to use it keeps it)
+    const p = CO.peers.get(by);
+    return !!(p && p.name && cur.author === p.name && cur.author !== (window.MARKS && MARKS.author()));
+  };
   function remoteOp(op) {
-    if (op.t === "put" && op.m && op.m.id) {
+    const by = op.by;
+    delete op.by;
+    if (op.t === "put" && op.m && typeof op.m.id === "string") {
       const cur = MARKS.get(op.m.id);
-      if (cur && Array.isArray(cur.replies) && Array.isArray(op.m.replies)) {
-        const all = new Map([...cur.replies, ...op.m.replies].map((r) => [r.id, r]));
-        op.m.replies = [...all.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      if (cur && !mayEdit(cur, by)) {
+        // someone else's markup: only new replies and the status are taken
+        const replies = new Map((cur.replies || []).map((r) => [r.id, r]));
+        for (const r of Array.isArray(op.m.replies) ? op.m.replies : []) if (r && r.id && !replies.has(r.id)) replies.set(r.id, r);
+        op.m = { ...cur, replies: [...replies.values()].sort((a, b) => String(a.date).localeCompare(String(b.date))), ...(typeof op.m.status === "string" ? { status: op.m.status.slice(0, 40) } : {}) };
+      } else {
+        if (cur && Array.isArray(cur.replies) && Array.isArray(op.m.replies)) {
+          const all = new Map([...cur.replies, ...op.m.replies].map((r) => [r.id, r]));
+          op.m.replies = [...all.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        }
+        if (by && !owners.has(op.m.id)) owners.set(op.m.id, by);
       }
-    }
+    } else if (op.t === "del") {
+      const cur = MARKS.get(op.id);
+      if (!cur || !mayEdit(cur, by)) return;           // only its author deletes a markup
+      owners.delete(op.id);
+    } else if (op.t !== "scales") return;
     MARKS.applyRemote(op);
   }
 
@@ -153,7 +185,14 @@
   }
 
   /* ---------------------------------------------------------------- markups out, cursors */
-  if (window.MARKS) MARKS.on((op) => { if (CO.active && hasDoc && (op.t === "put" || op.t === "del" || op.t === "scales")) send({ k: "op", op }); if (op.t === "me" && CO.active) send({ k: "here", name: MARKS.author(), hasDoc }); });
+  if (window.MARKS) MARKS.on((op) => {
+    if (CO.active && hasDoc && (op.t === "put" || op.t === "del" || op.t === "scales")) {
+      // made here by this person: theirs (a reply added to someone else's markup does not make it theirs)
+      if (op.t === "put" && op.m && op.m.id && !owners.has(op.m.id) && op.m.author === MARKS.author()) owners.set(op.m.id, "me");
+      send({ k: "op", op });
+    }
+    if (op.t === "me" && CO.active) send({ k: "here", name: MARKS.author(), hasDoc });
+  });
   let lastCur = 0;
   document.addEventListener("pointermove", (e) => {
     if (!CO.active || !hasDoc || !S.doc || Date.now() - lastCur < 90) return;

@@ -830,7 +830,11 @@
   "Completed": "完了",
   "Cancelled": "取り消し",
   "Mark up and measure: clouds, arrows, shapes, text, notes, lengths and areas (M)": "マークアップと計測：雲マーク、矢印、図形、テキスト、ノート、長さ、面積（M）",
-  "Pending": "未対応"
+  "Pending": "未対応",
+  "Sending the signature…": "署名を送信しています…",
+  "The signature that came back is not a picture. Ask for a new signature.": "返ってきた署名は画像ではありません。署名をもう一度依頼してください。",
+  "Check this signed PDF": "この署名済み PDF を確認してください",
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "この依頼は以前のバージョンの Quicktou.ch で署名されました。以前のバージョンは署名者のブラウザーから PDF 全体を送り返していました。信頼する前に、元の文書と比較してください（ツール › 改訂版を比較）。"
  },
  "patterns": [
   [

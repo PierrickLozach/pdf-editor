@@ -112,7 +112,11 @@ async function activate(env, b) {
     if (!inst) {
       if (devices.length >= g.max_devices) return json({ error: ERR.limit }, 409);
       inst = { instance: crypto.randomUUID(), device };
-      await env.DB.prepare("INSERT INTO grant_devices (code, instance, device, name, created) VALUES (?, ?, ?, ?, ?)").bind(key, inst.instance, device, name, Date.now()).run();
+      // counted and added in one statement: activations sent at the same moment cannot pass the limit together
+      const r = await env.DB.prepare(`INSERT INTO grant_devices (code, instance, device, name, created)
+          SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM grant_devices WHERE code = ?1) < ?6`)
+        .bind(key, inst.instance, device, name, Date.now(), g.max_devices).run();
+      if (!r.meta || !r.meta.changes) return json({ error: ERR.limit }, 409);
     }
     return json({ token: await token(env, { lic: "g:" + key, inst: inst.instance, dev: device, plan: g.plan, until: g.until || null, f: FEATURES }), instance: inst.instance, plan: g.plan });
   }
@@ -178,6 +182,10 @@ export async function handlePro(request, env, path) {
   let b;
   try { b = await request.json(); } catch (e) { return json({ error: "bad request" }, 400); }
   if (!b || typeof b !== "object" || JSON.stringify(b).length > 1000) return json({ error: "bad request" }, 400);
+  // licence activations: 30 a minute per visitor at most (guessing free codes, OWASP A07)
+  if (path === "/api/pro/activate" && env.RL_API && typeof env.RL_API.limit === "function") {
+    try { const { success } = await env.RL_API.limit({ key: request.headers.get("CF-Connecting-IP") || "?" }); if (!success) return json({ error: ERR.busy }, 429); } catch (e) {}
+  }
   if (path === "/api/pro/activate") return activate(env, b);
   if (path === "/api/pro/refresh") return refresh(env, b);
   if (path === "/api/pro/release") return release(env, b);

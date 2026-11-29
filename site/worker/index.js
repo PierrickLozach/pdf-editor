@@ -80,14 +80,30 @@ function browser(ua) {
   return "other";
 }
 
+/** Per visitor (IP) limit with the Workers Rate Limiting binding (wrangler.jsonc "ratelimits"); none when absent. */
+export async function limited(env, binding, request) {
+  const rl = env[binding];
+  if (!rl || typeof rl.limit !== "function") return false;
+  try { const { success } = await rl.limit({ key: request.headers.get("CF-Connecting-IP") || "?" }); return !success; } catch (e) { return false; }
+}
+// what every answer of the Worker itself carries (static files get theirs from _headers)
+const API_HEADERS = { "X-Content-Type-Options": "nosniff", "Strict-Transport-Security": "max-age=63072000; includeSubDomains", "Referrer-Policy": "same-origin", "Cross-Origin-Resource-Policy": "same-origin" };
+function hardened(r) {
+  if (!r || r.status === 101 || !r.headers) return r;
+  try { for (const [k, v] of Object.entries(API_HEADERS)) if (!r.headers.has(k)) r.headers.set(k, v); return r; }
+  catch (e) { const h = new Headers(r.headers); for (const [k, v] of Object.entries(API_HEADERS)) if (!h.has(k)) h.set(k, v); return new Response(r.body, { status: r.status, statusText: r.statusText, headers: h }); }
+}
+
 async function hit(request, env) {
   const url = new URL(request.url);
   // only from this site's own pages, never cross-site; honour the browser's privacy signals
   // the local server rewrites the request's host to the site's domain: compare by hostname, and accept
   // localhost/127.0.0.1 only there (the deployed site never sees those)
   const origin = request.headers.get("Origin");
-  const sameSite = (o) => { try { const h = new URL(o).hostname; return h === url.hostname || h === "quicktou.ch" || h === "www.quicktou.ch" || h === "pdf-editor.pierrick35.workers.dev" || ((h === "localhost" || h === "127.0.0.1") && url.hostname !== "quicktou.ch" ? true : (h === "localhost" || h === "127.0.0.1") && env.LOCAL_DEV === "1"); } catch (e) { return false; } };
-  if (origin && !sameSite(origin)) return new Response(null, { status: 403 });
+  const sameSite = (o) => { try { const h = new URL(o).hostname; return h === url.hostname || h === "quicktou.ch" || h === "www.quicktou.ch" || h === "pdf-editor.pierrick35.workers.dev" || ((h === "localhost" || h === "127.0.0.1") && env.LOCAL_DEV === "1"); } catch (e) { return false; } };
+  // browsers send Origin with every fetch/sendBeacon POST: a request without one is a script (curl), not a visitor
+  if (!origin || !sameSite(origin)) return new Response(null, { status: 403 });
+  if (await limited(env, "RL_STATS", request)) return new Response(null, { status: 429 });
   if (request.headers.get("DNT") === "1" || request.headers.get("Sec-GPC") === "1") return new Response(null, { status: 204 });
   const ua = request.headers.get("User-Agent") || "";
   if (/bot|crawl|spider|slurp|preview|headless|lighthouse|pingdom|monitor/i.test(ua) || /PDFE-Test/.test(ua)) return new Response(null, { status: 204 });
@@ -361,7 +377,7 @@ const CANONICAL_HOST = "quicktou.ch";
 // the old workers.dev address and www: one permanent redirect to the same page on the domain
 const OLD_HOSTS = new Set(["pdf-editor.pierrick35.workers.dev", "www." + CANONICAL_HOST]);
 
-export default {
+const site = {
   async fetch(request, env) {
     const url = new URL(request.url);
     // plain http (http://quicktou.ch/...): one permanent redirect to the https page, on the domain itself,
@@ -386,7 +402,7 @@ export default {
     }
     if (url.pathname === "/api/admin") {
       try { return await handleAdmin(request, env); }
-      catch (e) { return new Response("Error: " + (e && e.message), { status: 500, headers: { "Content-Type": "text/plain" } }); }
+      catch (e) { console.error("admin", e && e.message); return new Response("The admin page could not be shown just now. Try again in a moment.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } }); }
     }
     try {
       if (url.pathname === "/api/hit") {
@@ -403,8 +419,10 @@ export default {
         const notFound = () => env.ASSETS.fetch(new Request(new URL("/__not_found__", request.url)));   // the site's ordinary 404 page, as for any missing address   // looks absent
         const bearer = /^Bearer\s/i.test(request.headers.get("Authorization") || "");
         if (url.searchParams.has("key")) {
-          if (!keyGiven(request, env)) return notFound();
-          if (url.pathname === "/api/stats") return signIn(request, "stats", env.STATS_KEY);   // once: then the address has no key
+          // a key in the address is only for signing in to the page (then the address has no key); the JSON takes it
+          // in the Authorization header only, so it never lands in a browser history or a log
+          if (url.pathname !== "/api/stats" || !keyGiven(request, env)) return notFound();
+          return signIn(request, "stats", env.STATS_KEY);
         } else if (bearer ? !keyGiven(request, env) : !(await hasSession(request, "stats", env.STATS_KEY))) return notFound();
         if (url.searchParams.has("signout")) return signOut(request, "stats");
         const f = await figures(env, url.searchParams.get("days"));
@@ -445,3 +463,11 @@ async function ranged(request, res) {
   h.set("Content-Length", String(end - start + 1));
   return new Response(request.method === "HEAD" ? null : buf.slice(start, end + 1), { status: 206, headers: h });
 }
+
+// every answer of the Worker's own /api/ routes gets nosniff, HSTS, Referrer-Policy and CORP (OWASP A02)
+export default {
+  async fetch(request, env, ctx) {
+    const r = await site.fetch(request, env, ctx);
+    return new URL(request.url).pathname.startsWith("/api/") ? hardened(r) : r;
+  },
+};

@@ -1,7 +1,8 @@
 /* Quicktou.ch - eSign: send a link, your client signs online (uses the globals of app.js, tools.js, sign.js, collab.js).
  *  The sender marks where the signature goes and gets a link. The client opens it, reads the PDF, signs (drawn,
- *  typed or a picture), and the signed PDF, with a certificate page (who, when by the server's clock, the PDF's
- *  fingerprint), comes back to the sender. A simple electronic signature (eIDAS, article 3(10)).
+ *  typed or a picture). Only the signature picture and the name go back; the sender's browser places them on its own
+ *  copy of the PDF it sent, with a certificate page (who, when by the server's clock, the PDF's fingerprint), so the
+ *  signer cannot send back a changed document. A simple electronic signature (eIDAS, article 3(10)).
  *  End-to-end encrypted: the PDF is encrypted in the browser and the key is in the link after "#", which is never
  *  sent to a server. The site keeps the scrambled file 14 days at most (site/worker/live.js), then deletes it. */
 (function () {
@@ -142,12 +143,29 @@
           stEl.classList.add("ok");
           btn(t("Open the signed PDF"), async () => {
             try {
-              const bytes = await busy(() => download(r.id, "signed", key, s.signedParts));
-              if (!bytes) return;
+              const out = await busy(async () => {
+                const info = await E2E.openJSON(key, s.info);
+                // the document as the sender sent it: uploaded and frozen by the sender, checked against its fingerprint
+                const orig = await download(r.id, "doc", key, s.parts);
+                if ((await E2E.sha256(orig)) !== info.hash) throw new Error(t("The document did not arrive complete. Open the link again."));
+                if (res.v !== 2) return { legacy: await download(r.id, "signed", key, s.signedParts), info };
+                const png = checkPicture(await download(r.id, "signed", key, s.signedParts));
+                if (res.picture && (await E2E.sha256(png)) !== res.picture) throw new Error(t("The signature that came back is not a picture. Ask for a new signature."));
+                return { orig, png, info };
+              });
+              if (!out) return;
               dlg.querySelector(".td-ok").click();
               if (S.doc && !(await closePdf(false))) return;
-              const info = await call("open", bytes, r.doc.replace(/\.pdf$/i, "") + " - " + t("signed") + ".pdf");
-              loadDoc(info, true);
+              const name = r.doc.replace(/\.pdf$/i, "") + " - " + t("signed") + ".pdf";
+              if (out.legacy) {
+                // a request signed before 29/11/2026: the signer's browser sent the whole PDF; it is shown with a warning
+                loadDoc(await call("open", out.legacy, name), true);
+                await modal({ title: t("Check this signed PDF"), text: t("This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.") });
+              } else {
+                loadDoc(await call("open", out.orig, name), true);
+                // the server's time of the signature, not one the signer's browser wrote
+                await placeSignature({ info: out.info, hash: out.info.hash, id: r.id, name: clean(res.name || r.signer, 80), email: clean(res.email, 120), now: s.signedAt || res.signedAt, png: out.png });
+              }
               if (window.FILES) FILES.opened(null);
               S.dirty = true; if (window.FILES) FILES.afterChange();
               toast(t("The signed PDF is open: save it to keep it."), false, 6000);
@@ -220,6 +238,36 @@
     if (!ES._zoomHook) { ES._zoomHook = true; document.getElementById("viewer").addEventListener("scroll", () => { if (job && !job.done) draw(); }, { passive: true }); new ResizeObserver(() => { if (job && !job.done) draw(); }).observe(document.getElementById("pages")); }
     if (scroll) { const el = pageEl(bx.page), v = document.getElementById("viewer"); if (el) v.scrollTo({ top: el.offsetTop + bx.rect[1] * S.zoom - v.clientHeight / 2, behavior: "smooth" }); }
   }
+  /** Puts a signature on the open document: the picture in the box, the name and time under it, a certificate page.
+   *  The sender's browser runs this on ITS OWN copy of the document it sent, with only the picture and the name the
+   *  signer sent back: a signer cannot send back a different document (OWASP A08). The signer runs it too, for their
+   *  own copy. */
+  async function placeSignature({ info, hash, id, name, email, now, png }) {
+    const bx = info.box, stamp = new Date(now).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
+    applyInfo(await call("addImage", bx.page, bx.rect, png.slice(), false));   // a copy: the engine takes the bytes it gets
+    const pg = S.doc.pages[bx.page];
+    if (bx.rect[3] + 10 < pg.h) applyInfo(await call("addText", bx.page, bx.rect[0], bx.rect[3] + 9, `${name} · ${stamp}`, { size: 7.5, color: "#374151" }));
+    const rows = [
+      [t("Document"), info.doc],
+      [t("Fingerprint of the document sent for signature (SHA-256)"), hash],
+      [t("Requested by"), (info.from || "—") + " · " + new Date(info.created).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC")],
+      [t("Signed by"), name + (email ? " <" + email + ">" : "")],
+      [t("Signed on (server time)"), stamp],
+      [t("Signature"), t("Simple electronic signature (eIDAS, article 3(10)): signed online with the link sent by the requester. The signer typed their name, ticked “I have read this document and I agree to sign it electronically” and drew, typed or uploaded the signature shown on page {n}.").replace("{n}", bx.page + 1)],
+      [t("Request"), id],
+    ];
+    applyInfo(await call("appendCertificate", t("Electronic signature certificate"), rows));
+  }
+  // what a signer sends back is checked before it is used: a PNG or JPEG picture of a sensible size, short texts
+  const SIG_MAX = 1024 * 1024;
+  function checkPicture(b) {
+    const png = b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+    const jpg = b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    if (!(png || jpg) || b.length > SIG_MAX) throw new Error(t("The signature that came back is not a picture. Ask for a new signature."));
+    return b;
+  }
+  const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ").trim().slice(0, n);
+
   async function sign() {
     if (!job || job.done) return;
     const sig = await SIGN.pick({ title: t("Your signature"), ok: t("Use this signature"), name: job.info.signer });
@@ -234,26 +282,15 @@
     try {
       prog.set(t("Signing…"), 0, 0.3);
       const now = (await api(`/${job.id}`)).now || Date.now();         // the server's clock, not this computer's
-      const png = new Uint8Array(await sig.blob.arrayBuffer());
-      const bx = job.info.box, stamp = new Date(now).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC");
+      const png = checkPicture(new Uint8Array(await sig.blob.arrayBuffer()));
       document.querySelectorAll(".esign-box.target").forEach((x) => x.remove());
-      applyInfo(await call("addImage", bx.page, bx.rect, png, false));
-      const pg = S.doc.pages[bx.page];
-      if (bx.rect[3] + 10 < pg.h) applyInfo(await call("addText", bx.page, bx.rect[0], bx.rect[3] + 9, `${v.name.trim()} · ${stamp}`, { size: 7.5, color: "#374151" }));
-      const rows = [
-        [t("Document"), job.info.doc],
-        [t("Fingerprint of the document sent for signature (SHA-256)"), job.hash],
-        [t("Requested by"), (job.info.from || "—") + " · " + new Date(job.info.created).toISOString().replace("T", " ").replace(/\.\d+Z$/, " UTC")],
-        [t("Signed by"), v.name.trim() + (v.email.trim() ? " <" + v.email.trim() + ">" : "")],
-        [t("Signed on (server time)"), stamp],
-        [t("Signature"), t("Simple electronic signature (eIDAS, article 3(10)): signed online with the link sent by the requester. The signer typed their name, ticked “I have read this document and I agree to sign it electronically” and drew, typed or uploaded the signature shown on page {n}.").replace("{n}", bx.page + 1)],
-        [t("Request"), job.id],
-      ];
-      applyInfo(await call("appendCertificate", t("Electronic signature certificate"), rows));
+      // the signer's own copy, made here; the sender makes theirs from the document they sent
+      await placeSignature({ info: job.info, hash: job.hash, id: job.id, name: clean(v.name, 80), email: clean(v.email, 120), now, png });
       const bytes = await call("export");
-      prog.set(t("Sending the signed PDF…"), 0.3, 0.65);
-      const parts = await upload(job.id, "signed", job.key, bytes, null, (p) => prog.step(p));
-      const result = await E2E.sealJSON(job.key, { name: v.name.trim(), email: v.email.trim(), signedAt: now, hashOriginal: job.hash, hashSigned: await E2E.sha256(bytes) });
+      prog.set(t("Sending the signature…"), 0.3, 0.65);
+      // only the signature picture goes back (encrypted), never a document
+      const parts = await upload(job.id, "signed", job.key, png, null, (p) => prog.step(p));
+      const result = await E2E.sealJSON(job.key, { v: 2, name: clean(v.name, 80), email: clean(v.email, 120), signedAt: now, hashOriginal: job.hash, picture: await E2E.sha256(png) });
       await api(`/${job.id}/done`, { method: "POST", json: { parts, result } });
       prog.close();
       job.done = true;

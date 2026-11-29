@@ -3,7 +3,7 @@
  *           worker -> main: {req, type:"localFont", postscriptName}   main -> worker: {req, bytes|error}
  * The open document is also kept in IndexedDB (this browser only) so a reload or a
  * crash does not lose the edits. Nothing ever leaves the computer. */
-import { Engine, EditError, readFontFile, makeZip } from "./engine.js?v=bb1dbef53f";
+import { Engine, EditError, readFontFile, makeZip } from "./engine.js?v=46b0d3f128";
 
 let engine = null, MANIFEST = null;
 let reqSeq = 0;
@@ -82,7 +82,7 @@ const marksNow = () => (engine && engine.s ? { markups: engine.s.markups || [], 
 const persist = (name, bytes, unsaved = true) => (recovery ? idbDo("readwrite", (st) => st.put({ name, bytes, time: Date.now(), unsaved, ...marksNow() }, "current")) : Promise.resolve());
 
 const ready = (async () => {
-  const manifest = MANIFEST = await (await fetch(new URL("fonts/fonts.json?v=bb1dbef53f", import.meta.url))).json();
+  const manifest = MANIFEST = await (await fetch(new URL("fonts/fonts.json?v=46b0d3f128", import.meta.url))).json();
   engine = new Engine({ manifest, fetchBytes, persist });
   // the catalogue of free fonts (Google Fonts...): small, loaded in the background
   fetch(new URL("fonts/free-fonts.json", import.meta.url)).then((r) => r.json()).then((c) => engine.setFreeCatalog(c)).catch(() => {});

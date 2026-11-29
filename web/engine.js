@@ -412,52 +412,75 @@ function untraced(bytes, version) {
 }
 
 /* ------------------------------------------------------------------ active content */
-const DANGEROUS_ACTIONS = new Set(["JavaScript", "Launch", "SubmitForm", "ImportData", "Rendition", "Sound", "Movie", "RichMediaExecute", "GoToE"]);
+// GoToR / GoToE open another file (a \\\\server\\share path leaks Windows credentials); the others run code or media
+const DANGEROUS_ACTIONS = new Set(["JavaScript", "Launch", "SubmitForm", "ImportData", "Rendition", "Sound", "Movie", "RichMediaExecute", "GoToE", "GoToR", "GoTo3DView"]);
 // links are fine (web, mail, phone, or written without a scheme like "www.example.com");
 // a link that runs code or opens local files is not
 const BAD_URI = /^\s*(javascript|vbscript|data|file|blob|about|chrome|ms-[a-z-]+|jar|smb|\\\\)/i;
-/** Find (and with fix, remove) active content. Walks every object once. */
+/** Find (and with fix, remove) active content. Every numbered object is visited once, and inside it every dictionary
+ *  and array written in place, at any depth: an action chained in /Next, an annotation written inside a page's
+ *  /Annots, an action inside an action (OWASP A08). References to other numbered objects are not followed (those
+ *  objects are visited on their own). */
 function scanActive(doc, fix) {
   const kinds = {};
   const hit = (k) => (kinds[k] = (kinds[k] || 0) + 1);
   const nm = (o) => { try { return o && o.isName() ? o.asName() : null; } catch (e) { return null; } };
   const str = (o) => { try { return o && o.isString() ? o.asString() : ""; } catch (e) { return ""; } };
+  const isDict = (o) => { try { return !!(o && o.isDictionary && o.isDictionary()); } catch (e) { return false; } };
+  const isArr = (o) => { try { return !!(o && o.isArray && o.isArray()); } catch (e) { return false; } };
+  const isRef = (o) => { try { return !!(o && o.isIndirect && o.isIndirect()); } catch (e) { return false; } };
   // an action dictionary: dangerous types, and URI actions that are not plain web or mail links
   const badAction = (a) => {
-    if (!a || !a.isDictionary || !a.isDictionary()) return null;
+    if (!isDict(a)) return null;
     const t = nm(a.get("S"));
     if (DANGEROUS_ACTIONS.has(t)) return t;
     if (t === "URI" && BAD_URI.test(str(a.get("URI")).replace(/[\u0000-\u0020]+/g, ""))) return "URI";
     return null;
   };
+  // a dangerous action becomes an empty "go to" (its place in a chain stays valid)
+  const neuter = (a) => { a.put("S", doc.newName("GoTo")); a.put("D", doc.newArray()); for (const k of ["JS", "F", "Win", "Mac", "Unix", "URI", "Fields", "R", "Sound", "Movie", "Next", "T", "Instance", "Command", "CO", "Params"]) a.delete(k); };
+  const checkDict = (o, top) => {
+    const self = badAction(o);
+    if (self) { hit(self); if (fix) neuter(o); }
+    // an /OpenAction or /A that points at a dangerous numbered action: the link to it goes too
+    for (const key of ["A", "OpenAction"]) {
+      const a = o.get(key);
+      if (isRef(a)) { const b = badAction(a.resolve ? a.resolve() : a); if (b && fix) o.delete(key); }
+    }
+    const aa = o.get("AA");
+    if (isDict(aa) || isRef(aa)) { hit("automatic"); if (fix) o.delete("AA"); }
+    // document-level scripts and attached files (Names tree), XFA forms, attachments on pages
+    const names = o.get("Names");
+    if (isDict(names)) {
+      for (const k of ["JavaScript", "EmbeddedFiles"]) if (names.get(k) && !names.get(k).isNull()) { hit(k === "JavaScript" ? "JavaScript" : "attachment"); if (fix) names.delete(k); }
+    }
+    const af = o.get("AcroForm");
+    if (isDict(af) && af.get("XFA") && !af.get("XFA").isNull()) { hit("XFA"); if (fix) af.delete("XFA"); }
+    if (nm(o.get("Subtype")) === "FileAttachment") { hit("attachment"); if (fix) { o.delete("FS"); o.put("Subtype", doc.newName("Text")); } }
+    void top;
+  };
+  // inline dictionaries and arrays, at most 32 levels deep (a hostile file cannot make the walk endless)
+  const walk = (o, depth, top) => {
+    if (depth > 32 || isRef(o)) return;
+    if (isDict(o)) {
+      checkDict(o, top);
+      const kids = [];
+      o.forEach((v) => { if (!isRef(v) && (isDict(v) || isArr(v))) kids.push(v); });
+      for (const v of kids) walk(v, depth + 1, false);
+    } else if (isArr(o)) {
+      const kids = [];
+      o.forEach((v) => { if (!isRef(v) && (isDict(v) || isArr(v))) kids.push(v); });
+      for (const v of kids) walk(v, depth + 1, false);
+    }
+  };
   const n = doc.countObjects();
   for (let i = 1; i < n; i++) {
     let o;
-    try { o = doc.newIndirect(i); if (!o.isDictionary()) continue; } catch (e) { continue; }
-    try {
-      // the object is itself a dangerous action (referenced from somewhere)
-      const self = badAction(o);       // (the action objects themselves; their uses are counted once)
-      if (self) { hit(self); if (fix) { o.put("S", doc.newName("GoTo")); o.put("D", doc.newArray()); for (const k of ["JS", "F", "Win", "Mac", "Unix", "URI", "Fields", "R", "Sound", "Movie", "Next"]) o.delete(k); } }
-      // actions attached to it: /A, /OpenAction, additional actions /AA, chained /Next
-      for (const key of ["A", "OpenAction"]) {
-        const a = o.get(key);
-        if (a && a.isDictionary && a.isDictionary() && !a.isIndirect()) { const b = badAction(a); if (b) { hit(b); if (fix) o.delete(key); } }
-        else if (a && a.isIndirect && a.isIndirect()) { const b = badAction(a.resolve ? a.resolve() : a); if (b && fix && key === "OpenAction") o.delete(key); }
-      }
-      const aa = o.get("AA");
-      if (aa && aa.isDictionary && aa.isDictionary()) { hit("automatic"); if (fix) o.delete("AA"); }
-      // document-level scripts and attached files (Names tree), XFA forms, attachments on pages
-      const names = o.get("Names");
-      if (names && names.isDictionary && names.isDictionary()) {
-        for (const k of ["JavaScript", "EmbeddedFiles"]) if (names.get(k) && !names.get(k).isNull()) { hit(k === "JavaScript" ? "JavaScript" : "attachment"); if (fix) names.delete(k); }
-      }
-      if (nm(o.get("Type")) === "Catalog" || o.get("AcroForm")) {
-        const af = o.get("AcroForm");
-        if (af && af.isDictionary && af.isDictionary() && af.get("XFA") && !af.get("XFA").isNull()) { hit("XFA"); if (fix) af.delete("XFA"); }
-      }
-      if (nm(o.get("Subtype")) === "FileAttachment") { hit("attachment"); if (fix) { o.delete("FS"); o.put("Subtype", doc.newName("Text")); } }
-    } catch (e) { /* unusual object: skipped */ }
+    try { o = doc.newIndirect(i).resolve(); if (!isDict(o) && !isArr(o)) continue; } catch (e) { continue; }
+    try { walk(o, 0, true); } catch (e) { /* unusual object: skipped */ }
   }
+  // the trailer is not a numbered object: its inline catalog (rare) is checked too
+  try { const tr = doc.getTrailer(); if (tr) { const root = tr.get("Root"); if (isDict(root) && !isRef(root)) walk(root, 0, true); } } catch (e) {}
   const total = Object.values(kinds).reduce((a, v) => a + v, 0);
   return { total, kinds };
 }
