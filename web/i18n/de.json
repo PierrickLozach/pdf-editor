@@ -834,7 +834,74 @@
   "Sending the signature…": "Unterschrift wird gesendet…",
   "The signature that came back is not a picture. Ask for a new signature.": "Die zurückgesendete Unterschrift ist kein Bild. Fordern Sie eine neue Unterschrift an.",
   "Check this signed PDF": "Prüfen Sie dieses unterschriebene PDF",
-  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "Diese Anfrage wurde mit einer früheren Version von Quicktou.ch unterschrieben, die das ganze PDF aus dem Browser der unterschreibenden Person zurückschickte. Vergleichen Sie es mit Ihrem Dokument (Werkzeuge › Revisionen vergleichen), bevor Sie sich darauf verlassen."
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "Diese Anfrage wurde mit einer früheren Version von Quicktou.ch unterschrieben, die das ganze PDF aus dem Browser der unterschreibenden Person zurückschickte. Vergleichen Sie es mit Ihrem Dokument (Werkzeuge › Revisionen vergleichen), bevor Sie sich darauf verlassen.",
+  "Text tools": "Textwerkzeuge",
+  "Type or paste a text. It stays on this device.": "Geben Sie einen Text ein oder fügen Sie ihn ein. Er bleibt auf diesem Gerät.",
+  "The text of the open PDF is shown.": "Der Text des geöffneten PDFs wird angezeigt.",
+  "Count": "Zählen",
+  "Change case": "Groß-/Kleinschreibung",
+  "Clean up": "Bereinigen",
+  "Word goal": "Wortziel",
+  "How many times does a word or phrase appear?": "Wie oft kommt ein Wort oder eine Wendung vor?",
+  "Most used words (4 letters or more)": "Häufigste Wörter (ab 4 Buchstaben)",
+  "Length limits": "Längenbegrenzungen",
+  "Programming cases (camelCase, snake_case…) work line by line.": "Die Programmierformate (camelCase, snake_case …) wirken zeilenweise.",
+  "Empty lines": "Leerzeilen",
+  "Keep one between paragraphs": "Eine zwischen Absätzen behalten",
+  "Remove them all": "Alle entfernen",
+  "Leave them as they are": "So lassen",
+  "Clean up the text": "Text bereinigen",
+  "Save as .txt": "Als .txt speichern",
+  "Copy the text": "Text kopieren",
+  "Words": "Wörter",
+  "Characters": "Zeichen",
+  "Text copied.": "Text kopiert.",
+  "The browser did not allow copying. Select the text and copy it.": "Der Browser hat das Kopieren nicht erlaubt. Markieren Sie den Text und kopieren Sie ihn.",
+  "text": "text",
+  "sec": "Sek.",
+  "min": "Min.",
+  "Remove invisible characters (zero-width spaces, soft hyphens)": "Unsichtbare Zeichen entfernen (Leerzeichen ohne Breite, weiche Trennstriche)",
+  "Straighten curly quotes and apostrophes": "Typografische Anführungszeichen und Apostrophe durch gerade ersetzen",
+  "Join words split by a hyphen at the end of a line": "Am Zeilenende getrennte Wörter wieder zusammenfügen",
+  "Join the lines of a paragraph (text copied from a PDF)": "Zeilen eines Absatzes verbinden (aus einem PDF kopierter Text)",
+  "Put everything on one line": "Alles in eine Zeile setzen",
+  "Replace several spaces and tabs by one space": "Mehrere Leerzeichen und Tabulatoren durch ein Leerzeichen ersetzen",
+  "Remove spaces at the start and end of lines": "Leerzeichen am Anfang und Ende von Zeilen entfernen",
+  "UPPERCASE": "GROSSBUCHSTABEN",
+  "lowercase": "kleinbuchstaben",
+  "Title Case": "Jedes Wort Groß",
+  "Sentence case": "Satzanfang groß",
+  "Instagram caption": "Instagram-Beschreibung",
+  "LinkedIn post": "LinkedIn-Beitrag",
+  "Text message (one SMS)": "Textnachricht (eine SMS)",
+  "Page title for search engines": "Seitentitel für Suchmaschinen",
+  "Page description for search engines": "Seitenbeschreibung für Suchmaschinen",
+  "Characters without spaces": "Zeichen ohne Leerzeichen",
+  "Sentences": "Sätze",
+  "Paragraphs": "Absätze",
+  "Reading time": "Lesezeit",
+  "Speaking time": "Sprechzeit",
+  "Rotate pages": "Seiten drehen",
+  "Every page": "Alle Seiten",
+  "Odd pages (1, 3, 5…)": "Ungerade Seiten (1, 3, 5…)",
+  "Even pages (2, 4, 6…)": "Gerade Seiten (2, 4, 6…)",
+  "These pages:": "Diese Seiten:",
+  "Turn": "Drehung",
+  "A quarter to the right (90° clockwise)": "Eine Vierteldrehung nach rechts (90° im Uhrzeigersinn)",
+  "A quarter to the left (90° anticlockwise)": "Eine Vierteldrehung nach links (90° gegen den Uhrzeigersinn)",
+  "Half a turn (180°)": "Eine halbe Drehung (180°)",
+  "Rotate": "Drehen",
+  "This PDF has no password: there is nothing to remove.": "Dieses PDF hat kein Passwort: Es gibt nichts zu entfernen.",
+  "no password": "ohne Passwort",
+  "Saved without a password. The PDF open here is not changed.": "Ohne Passwort gespeichert. Das hier geöffnete PDF ist unverändert.",
+  "Pages as pictures": "Seiten als Bilder",
+  "For pictures: leave empty for every page, or type for example 1-3, 5, 8-": "Für Bilder: leer lassen für alle Seiten oder zum Beispiel 1-3, 5, 8- eingeben",
+  "Turn every page, odd or even ones, or the pages you choose": "Alle, nur ungerade, nur gerade oder ausgewählte Seiten drehen",
+  "Remove the password": "Passwort entfernen",
+  "A copy that opens without asking for it": "Eine Kopie, die sich ohne Passwort öffnen lässt",
+  "Count words, change the case, clean up copied text": "Wörter zählen, Groß-/Kleinschreibung ändern, kopierten Text bereinigen",
+  "This PDF had a password. What you save or download no longer asks for it.": "Dieses PDF hatte ein Passwort. Was Sie speichern oder herunterladen, fragt nicht mehr danach.",
+  "No page matches this choice.": "Keine Seite passt zu dieser Auswahl."
  },
  "patterns": [
   [
@@ -1192,6 +1259,30 @@
   [
    "Word and LibreOffice documents cannot be opened right now: {m}",
    "Word- und LibreOffice-Dokumente können gerade nicht geöffnet werden: {m}"
+  ],
+  [
+   "Words over the goal: {n}",
+   "Wörter über dem Ziel: {n}"
+  ],
+  [
+   "Words to go: {n}",
+   "Noch {n} Wörter bis zum Ziel"
+  ],
+  [
+   "Found: {n}",
+   "Gefunden: {n}"
+  ],
+  [
+   "Characters over: {n}",
+   "Zeichen zu viel: {n}"
+  ],
+  [
+   "Characters left: {n}",
+   "Verbleibende Zeichen: {n}"
+  ],
+  [
+   "Pages turned: {n}. You can undo it.",
+   "Gedrehte Seiten: {n}. Sie können dies rückgängig machen."
   ]
  ]
 }

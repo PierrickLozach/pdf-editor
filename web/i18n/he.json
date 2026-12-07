@@ -834,7 +834,74 @@
   "Sending the signature…": "שולח את החתימה…",
   "The signature that came back is not a picture. Ask for a new signature.": "החתימה שהתקבלה אינה תמונה. בקשו חתימה חדשה.",
   "Check this signed PDF": "בדקו את ה-PDF החתום הזה",
-  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "הבקשה הזו נחתמה בגרסה קודמת של Quicktou.ch, שהחזירה את כל ה-PDF מהדפדפן של החותם. השוו אותו למסמך שלכם (כלים › השוואת גרסאות) לפני שתסתמכו עליו."
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "הבקשה הזו נחתמה בגרסה קודמת של Quicktou.ch, שהחזירה את כל ה-PDF מהדפדפן של החותם. השוו אותו למסמך שלכם (כלים › השוואת גרסאות) לפני שתסתמכו עליו.",
+  "Text tools": "כלי טקסט",
+  "Type or paste a text. It stays on this device.": "אפשר להקליד או להדביק טקסט. הוא נשאר במכשיר הזה.",
+  "The text of the open PDF is shown.": "מוצג הטקסט של ה-PDF הפתוח.",
+  "Count": "ספירה",
+  "Change case": "שינוי אותיות",
+  "Clean up": "ניקוי",
+  "Word goal": "יעד מילים",
+  "How many times does a word or phrase appear?": "כמה פעמים מופיעה מילה או ביטוי?",
+  "Most used words (4 letters or more)": "המילים הנפוצות ביותר (4 אותיות ומעלה)",
+  "Length limits": "מגבלות אורך",
+  "Programming cases (camelCase, snake_case…) work line by line.": "פורמטים לתכנות (camelCase, snake_case…) פועלים שורה אחר שורה.",
+  "Empty lines": "שורות ריקות",
+  "Keep one between paragraphs": "להשאיר אחת בין פסקאות",
+  "Remove them all": "להסיר את כולן",
+  "Leave them as they are": "להשאיר כמות שהן",
+  "Clean up the text": "ניקוי הטקסט",
+  "Save as .txt": "שמירה כקובץ .txt",
+  "Copy the text": "העתקת הטקסט",
+  "Words": "מילים",
+  "Characters": "תווים",
+  "Text copied.": "הטקסט הועתק.",
+  "The browser did not allow copying. Select the text and copy it.": "הדפדפן לא אפשר להעתיק. סמנו את הטקסט והעתיקו אותו.",
+  "text": "טקסט",
+  "sec": "שנ׳",
+  "min": "דק׳",
+  "Remove invisible characters (zero-width spaces, soft hyphens)": "הסרת תווים בלתי נראים (רווחים ברוחב אפס, מקפים רכים)",
+  "Straighten curly quotes and apostrophes": "החלפת מרכאות וגרשיים מעוקלים בישרים",
+  "Join words split by a hyphen at the end of a line": "חיבור מילים שנחתכו במקף בסוף שורה",
+  "Join the lines of a paragraph (text copied from a PDF)": "איחוד שורות של פסקה (טקסט שהועתק מ-PDF)",
+  "Put everything on one line": "הכל בשורה אחת",
+  "Replace several spaces and tabs by one space": "החלפת כמה רווחים וטאבים ברווח אחד",
+  "Remove spaces at the start and end of lines": "הסרת רווחים בתחילת השורות ובסופן",
+  "UPPERCASE": "אותיות גדולות",
+  "lowercase": "אותיות קטנות",
+  "Title Case": "כל מילה באות גדולה",
+  "Sentence case": "אות גדולה בתחילת משפט",
+  "Instagram caption": "כיתוב באינסטגרם",
+  "LinkedIn post": "פוסט בלינקדאין",
+  "Text message (one SMS)": "הודעת טקסט (SMS אחת)",
+  "Page title for search engines": "כותרת עמוד למנועי חיפוש",
+  "Page description for search engines": "תיאור עמוד למנועי חיפוש",
+  "Characters without spaces": "תווים ללא רווחים",
+  "Sentences": "משפטים",
+  "Paragraphs": "פסקאות",
+  "Reading time": "זמן קריאה",
+  "Speaking time": "זמן דיבור",
+  "Rotate pages": "סיבוב עמודים",
+  "Every page": "כל העמודים",
+  "Odd pages (1, 3, 5…)": "עמודים אי-זוגיים (1, 3, 5…)",
+  "Even pages (2, 4, 6…)": "עמודים זוגיים (2, 4, 6…)",
+  "These pages:": "העמודים האלה:",
+  "Turn": "סיבוב",
+  "A quarter to the right (90° clockwise)": "רבע סיבוב ימינה (90° עם כיוון השעון)",
+  "A quarter to the left (90° anticlockwise)": "רבע סיבוב שמאלה (90° נגד כיוון השעון)",
+  "Half a turn (180°)": "חצי סיבוב (180°)",
+  "Rotate": "סיבוב",
+  "This PDF has no password: there is nothing to remove.": "ל-PDF הזה אין סיסמה: אין מה להסיר.",
+  "no password": "ללא סיסמה",
+  "Saved without a password. The PDF open here is not changed.": "נשמר ללא סיסמה. ה-PDF הפתוח כאן לא השתנה.",
+  "Pages as pictures": "עמודים כתמונות",
+  "For pictures: leave empty for every page, or type for example 1-3, 5, 8-": "לתמונות: השאירו ריק לכל העמודים, או הקלידו למשל 1-3, 5, 8-",
+  "Turn every page, odd or even ones, or the pages you choose": "סיבוב של כל העמודים, האי-זוגיים, הזוגיים או אלה שתבחרו",
+  "Remove the password": "הסרת הסיסמה",
+  "A copy that opens without asking for it": "עותק שנפתח בלי לבקש אותה",
+  "Count words, change the case, clean up copied text": "ספירת מילים, שינוי אותיות וניקוי טקסט מועתק",
+  "This PDF had a password. What you save or download no longer asks for it.": "ל-PDF הזה הייתה סיסמה. מה ששומרים או מורידים כבר לא ידרוש אותה.",
+  "No page matches this choice.": "אין עמוד שמתאים לבחירה הזו."
  },
  "patterns": [
   [
@@ -1192,6 +1259,30 @@
   [
    "Word and LibreOffice documents cannot be opened right now: {m}",
    "לא ניתן לפתוח כרגע מסמכי Word ו-LibreOffice: {m}"
+  ],
+  [
+   "Words over the goal: {n}",
+   "מילים מעבר ליעד: {n}"
+  ],
+  [
+   "Words to go: {n}",
+   "מילים שנותרו: {n}"
+  ],
+  [
+   "Found: {n}",
+   "נמצאו: {n}"
+  ],
+  [
+   "Characters over: {n}",
+   "תווים עודפים: {n}"
+  ],
+  [
+   "Characters left: {n}",
+   "תווים שנותרו: {n}"
+  ],
+  [
+   "Pages turned: {n}. You can undo it.",
+   "עמודים שהוסבו: {n}. אפשר לבטל את הפעולה."
   ]
  ]
 }

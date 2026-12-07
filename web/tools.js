@@ -149,7 +149,9 @@
       <label class="opt"><input type="radio" name="to" value="epub"> <span><b>${esc(t("Ebook"))}</b> (.epub) – ${esc(t("to read it in Apple Books, Kobo or Calibre; chapters from the headings"))}</span></label>
       <label class="opt"><input type="radio" name="to" value="txt"> <span><b>${esc(t("Text"))}</b> (.txt)</span></label>
       <label class="field">${esc(t("Picture quality"))} <select name="dpi"><option value="150">${esc(t("Screen (150 dpi)"))}</option><option value="300">${esc(t("Print (300 dpi)"))}</option></select></label>
-      <p class="small muted">${esc(t("A Word or LibreOffice document to PDF: open it here, then Download copy › PDF. Excel or PowerPoint: use File › Export as PDF in that program."))}</p>`, t("Convert"));
+      <label class="field">${esc(t("Pages as pictures"))} <input name="pages" type="text" autocomplete="off" placeholder="${esc(t("All pages"))}"></label>
+      <p class="small muted">${esc(t("For pictures: leave empty for every page, or type for example 1-3, 5, 8-"))}</p>
+      <p class="small muted">${esc(t("A Word or LibreOffice document to PDF: open it here, then Download copy › PDF. Excel or PowerPoint: use File › Export as PDF in that program."))}</p>`, t("Convert"), (v) => (/^(png|jpg)$/.test(v.to) && v.pages.trim() && !TOOLS.ranges(v.pages, S.doc.pages.length) ? t("Check the pages: numbers from 1 to {n}, like 1-3, 5").replace("{n}", S.doc.pages.length) : null));
     if (!v) return;
     // the document opens in a new tab of the editor (opened now, while the click still counts), the PDF stays open here
     const tab = v.to === "docedit" && window.DOCSTORE ? window.open("", "_blank") : null;
@@ -170,14 +172,64 @@
         return TOOLS.saveOut(await call("makeZip", [{ name: base() + ".md", bytes: md.text }, ...md.files]), base() + "-markdown.zip");   // the text and its pictures together
       }
       if (v.to === "epub") return TOOLS.saveOut(await call("toEpub", { language: (window.I18N && I18N.lang) || "en" }), base() + ".epub");
-      const imgs = await call("toImages", v.to, +v.dpi);
-      if (imgs.length === 1) return TOOLS.saveOut(imgs[0].bytes, `${base()}.${v.to}`);
-      const w = String(imgs.length).length;
-      return TOOLS.saveOut(await call("zip", imgs.map((im, i) => ({ name: `${base()}-${String(i + 1).padStart(w, "0")}.${v.to}`, bytes: im.bytes }))), `${base()}-${v.to}.zip`);
+      const total = S.doc.pages.length, chosen = v.pages.trim() ? [...new Set(TOOLS.ranges(v.pages, total).flat())].sort((a, b) => a - b) : null;
+      const imgs = await call("toImages", v.to, +v.dpi, chosen);
+      if (imgs.length === 1 && total === 1) return TOOLS.saveOut(imgs[0].bytes, `${base()}.${v.to}`);
+      const w = String(total).length;                               // the number is the page's own: page 3 stays "-3" when only some are chosen
+      const name = (im) => `${base()}-${String(im.page + 1).padStart(w, "0")}.${v.to}`;
+      if (imgs.length === 1) return TOOLS.saveOut(imgs[0].bytes, name(imgs[0]));
+      return TOOLS.saveOut(await call("zip", imgs.map((im) => ({ name: name(im), bytes: im.bytes }))), `${base()}-${v.to}.zip`);
+    });
+  }
+
+  /* ---------------------------------------------------------------- rotate pages */
+  /** The pages (0-based) that "all / odd / even / these" means in an n-page PDF, or null when "these" does not fit. */
+  TOOLS.pagesFor = (which, str, n) => {
+    if (which === "all") return [...Array(n).keys()];
+    if (which === "odd") return [...Array(n).keys()].filter((i) => i % 2 === 0);          // pages 1, 3, 5…
+    if (which === "even") return [...Array(n).keys()].filter((i) => i % 2 === 1);         // pages 2, 4, 6…
+    const r = TOOLS.ranges(str, n);
+    return r ? [...new Set(r.flat())].sort((a, b) => a - b) : null;
+  };
+  async function rotate() {
+    const n = S.doc.pages.length;
+    const ask = TOOLS.ask("rotateDlg", t("Rotate pages"), `
+      <p class="small muted">${esc(t("This PDF has {n} pages. For example: 1-3, 5, 8-").replace("{n}", n))}</p>
+      <label class="opt"><input type="radio" name="which" value="all" checked> <span>${esc(t("Every page"))}</span></label>
+      <label class="opt"><input type="radio" name="which" value="odd"> <span>${esc(t("Odd pages (1, 3, 5…)"))}</span></label>
+      <label class="opt"><input type="radio" name="which" value="even"> <span>${esc(t("Even pages (2, 4, 6…)"))}</span></label>
+      <label class="opt inline"><input type="radio" name="which" value="these"> <span>${esc(t("These pages:"))} <input name="pages" type="text" autocomplete="off" value="${n > 1 ? "1" : ""}" aria-label="${esc(t("Pages"))}"></span></label>
+      <label class="field">${esc(t("Turn"))} <select name="angle"><option value="90">${esc(t("A quarter to the right (90° clockwise)"))}</option><option value="270">${esc(t("A quarter to the left (90° anticlockwise)"))}</option><option value="180">${esc(t("Half a turn (180°)"))}</option></select></label>`,
+      t("Rotate"), (v) => { const p = TOOLS.pagesFor(v.which, v.pages, n); return p && p.length ? null : v.which === "these" ? t("Check the pages: numbers from 1 to {n}, like 1-3, 5").replace("{n}", n) : t("No page matches this choice."); });
+    const dlg = document.getElementById("rotateDlg");
+    const box = dlg && dlg.querySelector("[name=pages]");
+    if (box) box.addEventListener("input", () => { dlg.querySelector('[name=which][value="these"]').checked = true; });
+    const v = await ask;
+    if (!v) return;
+    const pages = TOOLS.pagesFor(v.which, v.pages, n), angle = +v.angle, quarters = angle / 90;
+    await closeEditor(true);
+    await busy(async () => {
+      const turns = pages.map((p) => ({ page: p, quarters, w: S.doc.pages[p].w, h: S.doc.pages[p].h }));
+      const info = await call("rotatePages", pages, angle);
+      if (window.MARKS) MARKS.pagesRotated(turns);            // the markups follow their page
+      applyInfo(info);
+      toast(t("Pages turned: {n}. You can undo it.").replace("{n}", pages.length));
+    });
+  }
+
+  /* ---------------------------------------------------------------- remove the password */
+  async function unlock() {
+    if (!S.doc.encrypted) return toast(t("This PDF has no password: there is nothing to remove."));
+    if (window.ACTIVE) await ACTIVE.remove(false);                        // like every download: no scripts or launch actions pass on
+    await closeEditor(true);
+    await busy(async () => {
+      const ok = await TOOLS.saveOut(await call("export"), `${base()} (${t("no password")}).pdf`);
+      if (ok) toast(t("Saved without a password. The PDF open here is not changed."));
     });
   }
 
   /* ---------------------------------------------------------------- protect with a password */
+
   async function protect() {
     const v = await TOOLS.ask("protectDlg", t("Protect with a password"), `
       <label class="field">${esc(t("Password"))} <input name="pw" type="password" autocomplete="new-password"></label>
@@ -272,6 +324,9 @@
     ["numbers", "Page numbers", "Number every page", I('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M10 17h4M12 14v6"/>')],
     ["watermark", "Watermark", "A word across every page", I('<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/>')],
     ["reduce", "Reduce file size", "Compress photos and scans", I('<path d="M8 3v6H3M16 3v6h5M8 21v-6H3M16 21v-6h5"/>')],
+    ["rotate", "Rotate pages", "Turn every page, odd or even ones, or the pages you choose", I('<path d="M20 11a8 8 0 1 0-2.3 5.7L20 14"/><path d="M20 20v-6h-6"/>')],
+    ["unlock", "Remove the password", "A copy that opens without asking for it", I('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>')],
+    ["texttools", "Text tools", "Count words, change the case, clean up copied text", I('<path d="M4 7V5h10v2M9 5v12M6 17h6"/><path d="M14 12h6M14 16h6M14 20h4"/>')],
     ["merge", "Merge PDFs", "Several PDFs into one, in the order you choose", I('<path d="M6 3v6a6 6 0 0 0 6 6 6 6 0 0 1 6 6M18 3v6a6 6 0 0 1-6 6"/>')],
     ["compare", "Compare revisions", "Overlay or side by side: red removed, green new", I('<rect x="3" y="4" width="8" height="16" rx="1"/><rect x="13" y="4" width="8" height="16" rx="1"/><path d="M5.5 9h3M15.5 9h3M15.5 13h3"/>')],
     ["comments", "Comments", "Every markup with replies and statuses; export to Excel", I('<path d="M4 5h16v10H8l-4 4z"/><path d="M8 9h8M8 12h5"/>')],
@@ -280,7 +335,7 @@
   ];
   const RUN = {
     sign: () => window.SIGN && SIGN.open(), redact: () => window.REDACT && REDACT.start(), ocr: () => window.OCR && OCR.open(),
-    split, convert, protect, numbers, watermark, reduce: () => window.REDUCE && REDUCE.open(),
+    split, convert, protect, numbers, watermark, rotate, unlock, texttools: () => window.TEXTTOOLS && TEXTTOOLS.open(true), reduce: () => window.REDUCE && REDUCE.open(),
     merge: () => window.MERGE && MERGE.open(), compare: () => window.COMPARE && COMPARE.start(), comments: () => window.COMMENTS && COMMENTS.show(),
     review: () => window.COLLAB && COLLAB.start(), esign: () => window.ESIGN && ESIGN.start(),
   };

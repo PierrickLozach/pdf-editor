@@ -28,7 +28,7 @@ const calls = new Map();
 let engineReady = null;
 function startEngine() {
   engineReady = new Promise((resolve, reject) => {
-    try { engineWorker = new Worker("worker.js?v=46b0d3f128", { type: "module" }); }
+    try { engineWorker = new Worker("worker.js?v=c2a841f774", { type: "module" }); }
     catch (e) { reject(new Error("This browser cannot run the editor (no module workers). Please update it.")); return; }
     const failed = (msg) => reject(new Error("The PDF engine failed to start" + (msg ? ": " + msg : "") + ". Reload the page, or try an up-to-date Chrome, Edge, Firefox or Safari."));
     const timer = setTimeout(() => failed("it took too long"), 60000);
@@ -149,6 +149,7 @@ async function openFile(file, password) {
     loadDoc(info, true);
     if (window.FILES) FILES.opened(file);
     if (window.ACTIVE) ACTIVE.check();
+    if (info.encrypted) toast("This PDF had a password. What you save or download no longer asks for it.", false, 7000);
   } catch (e) {
     if (e.message === "PASSWORD_REQUIRED" || e.message === "WRONG_PASSWORD") {
       document.body.classList.remove("busy");

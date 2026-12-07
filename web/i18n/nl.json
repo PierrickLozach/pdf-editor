@@ -834,7 +834,74 @@
   "Sending the signature…": "Handtekening versturen…",
   "The signature that came back is not a picture. Ask for a new signature.": "De teruggestuurde handtekening is geen afbeelding. Vraag een nieuwe handtekening aan.",
   "Check this signed PDF": "Controleer deze ondertekende pdf",
-  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "Dit verzoek is ondertekend met een eerdere versie van Quicktou.ch, die de hele pdf terugstuurde vanuit de browser van de ondertekenaar. Vergelijk hem met je document (Tools › Revisies vergelijken) voordat je erop vertrouwt."
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "Dit verzoek is ondertekend met een eerdere versie van Quicktou.ch, die de hele pdf terugstuurde vanuit de browser van de ondertekenaar. Vergelijk hem met je document (Tools › Revisies vergelijken) voordat je erop vertrouwt.",
+  "Text tools": "Teksthulpmiddelen",
+  "Type or paste a text. It stays on this device.": "Typ of plak een tekst. Hij blijft op dit apparaat.",
+  "The text of the open PDF is shown.": "De tekst van de geopende pdf wordt getoond.",
+  "Count": "Tellen",
+  "Change case": "Hoofdletters wijzigen",
+  "Clean up": "Opschonen",
+  "Word goal": "Woorddoel",
+  "How many times does a word or phrase appear?": "Hoe vaak komt een woord of zin voor?",
+  "Most used words (4 letters or more)": "Meest gebruikte woorden (4 letters of meer)",
+  "Length limits": "Lengtelimieten",
+  "Programming cases (camelCase, snake_case…) work line by line.": "De programmeerstijlen (camelCase, snake_case…) werken regel voor regel.",
+  "Empty lines": "Lege regels",
+  "Keep one between paragraphs": "Eén behouden tussen alinea's",
+  "Remove them all": "Alle verwijderen",
+  "Leave them as they are": "Laten zoals ze zijn",
+  "Clean up the text": "Tekst opschonen",
+  "Save as .txt": "Opslaan als .txt",
+  "Copy the text": "Tekst kopiëren",
+  "Words": "Woorden",
+  "Characters": "Tekens",
+  "Text copied.": "Tekst gekopieerd.",
+  "The browser did not allow copying. Select the text and copy it.": "De browser stond kopiëren niet toe. Selecteer de tekst en kopieer hem.",
+  "text": "tekst",
+  "sec": "sec",
+  "min": "min",
+  "Remove invisible characters (zero-width spaces, soft hyphens)": "Onzichtbare tekens verwijderen (spaties zonder breedte, zachte afbreekstreepjes)",
+  "Straighten curly quotes and apostrophes": "Gekrulde aanhalingstekens en apostrofs vervangen door rechte",
+  "Join words split by a hyphen at the end of a line": "Woorden die aan het eind van een regel met een streepje zijn afgebroken weer samenvoegen",
+  "Join the lines of a paragraph (text copied from a PDF)": "De regels van een alinea samenvoegen (tekst gekopieerd uit een pdf)",
+  "Put everything on one line": "Alles op één regel zetten",
+  "Replace several spaces and tabs by one space": "Meerdere spaties en tabs vervangen door één spatie",
+  "Remove spaces at the start and end of lines": "Spaties aan het begin en einde van regels verwijderen",
+  "UPPERCASE": "HOOFDLETTERS",
+  "lowercase": "kleine letters",
+  "Title Case": "Elk Woord Met Hoofdletter",
+  "Sentence case": "Hoofdletter aan het begin van de zin",
+  "Instagram caption": "Instagram-bijschrift",
+  "LinkedIn post": "LinkedIn-bericht",
+  "Text message (one SMS)": "Sms (één bericht)",
+  "Page title for search engines": "Paginatitel voor zoekmachines",
+  "Page description for search engines": "Paginabeschrijving voor zoekmachines",
+  "Characters without spaces": "Tekens zonder spaties",
+  "Sentences": "Zinnen",
+  "Paragraphs": "Alinea's",
+  "Reading time": "Leestijd",
+  "Speaking time": "Spreektijd",
+  "Rotate pages": "Pagina's draaien",
+  "Every page": "Alle pagina's",
+  "Odd pages (1, 3, 5…)": "Oneven pagina's (1, 3, 5…)",
+  "Even pages (2, 4, 6…)": "Even pagina's (2, 4, 6…)",
+  "These pages:": "Deze pagina's:",
+  "Turn": "Draaiing",
+  "A quarter to the right (90° clockwise)": "Een kwartslag naar rechts (90° met de klok mee)",
+  "A quarter to the left (90° anticlockwise)": "Een kwartslag naar links (90° tegen de klok in)",
+  "Half a turn (180°)": "Een halve slag (180°)",
+  "Rotate": "Draaien",
+  "This PDF has no password: there is nothing to remove.": "Deze pdf heeft geen wachtwoord: er valt niets te verwijderen.",
+  "no password": "zonder wachtwoord",
+  "Saved without a password. The PDF open here is not changed.": "Zonder wachtwoord opgeslagen. De hier geopende pdf is niet gewijzigd.",
+  "Pages as pictures": "Pagina's als afbeeldingen",
+  "For pictures: leave empty for every page, or type for example 1-3, 5, 8-": "Voor afbeeldingen: laat leeg voor alle pagina's, of typ bijvoorbeeld 1-3, 5, 8-",
+  "Turn every page, odd or even ones, or the pages you choose": "Draai alle, de oneven, de even of zelfgekozen pagina's",
+  "Remove the password": "Wachtwoord verwijderen",
+  "A copy that opens without asking for it": "Een kopie die zonder wachtwoord opent",
+  "Count words, change the case, clean up copied text": "Woorden tellen, hoofdletters wijzigen, gekopieerde tekst opschonen",
+  "This PDF had a password. What you save or download no longer asks for it.": "Deze pdf had een wachtwoord. Wat je opslaat of downloadt vraagt er niet meer om.",
+  "No page matches this choice.": "Geen enkele pagina past bij deze keuze."
  },
  "patterns": [
   [
@@ -1192,6 +1259,30 @@
   [
    "Word and LibreOffice documents cannot be opened right now: {m}",
    "Word- en LibreOffice-documenten kunnen nu niet worden geopend: {m}"
+  ],
+  [
+   "Words over the goal: {n}",
+   "Woorden boven het doel: {n}"
+  ],
+  [
+   "Words to go: {n}",
+   "Nog te gaan: {n} woorden"
+  ],
+  [
+   "Found: {n}",
+   "Gevonden: {n}"
+  ],
+  [
+   "Characters over: {n}",
+   "Tekens te veel: {n}"
+  ],
+  [
+   "Characters left: {n}",
+   "Resterende tekens: {n}"
+  ],
+  [
+   "Pages turned: {n}. You can undo it.",
+   "Gedraaide pagina's: {n}. Je kunt dit ongedaan maken."
   ]
  ]
 }

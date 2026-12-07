@@ -41,12 +41,13 @@ async function run(name, engine) {
     await page.goto(URL0);
     await waitFn(`document.body.classList.contains('engine-ready')`, 60000);
     ok(await page.isVisible("#btnFromImages"), "start screen: “Create a PDF from pictures”");
+    ok(await page.isVisible("#btnTextTools"), "start screen: “Text tools” (no PDF needed)");
     await openFresh();
     await page.click("#btnTools");
     const items = await page.evaluate(() => [...document.querySelectorAll("#toolsMenu [data-k]")].map((b) => b.dataset.k));
     const names = await page.evaluate(() => [...document.querySelectorAll("#toolsMenu > button[data-k]")].map((b) => [...b.querySelector("b").childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim()));
     const sorted = names.slice().sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-    ok(items.length === 14 && !items.some((k) => ["pro", "batch", "addfield"].includes(k)) && JSON.stringify(names) === JSON.stringify(sorted), "Tools menu: the 14 free tools, alphabetical, nothing of Pro (hidden on this site): " + names.join(", "));
+    ok(items.length === 17 && ["rotate", "unlock", "texttools"].every((k) => items.includes(k)) && !items.some((k) => ["pro", "batch", "addfield"].includes(k)) && JSON.stringify(names) === JSON.stringify(sorted), "Tools menu: the 17 free tools, alphabetical, nothing of Pro (hidden on this site): " + names.join(", "));
     ok(await page.evaluate(async () => !document.querySelector(".pro-badge, #btnBatch, .rb-smart, #proDlg") && (await PROTOOLS.ocrPages([0, 1, 2, 3, 4, 5, 6])).length === 7 && !(await PRO.require("batch")) && !document.querySelector("#proDlg")),
       "Pro hidden: no badge, no batch link, no smart redaction, OCR without a page limit, a Pro feature asked for opens nothing");
     await page.keyboard.press("Escape");
@@ -169,6 +170,111 @@ async function run(name, engine) {
     ok(await find("DRAFT") === 2, "watermark “DRAFT” on both pages");
     await page.click("#btnUndo"); await idle();
     ok(await find("DRAFT") === 0 && await find("Page 1 of 2") === 1, "undo removes the watermark only");
+
+    // ---------------------------------------------------------------- rotate pages
+    await openFresh();
+    await page.evaluate(async () => { for (let i = 0; i < 3; i++) await pageAction("duplicate", 0); }); await idle();     // 4 pages
+    const rots = () => page.evaluate(() => S.doc.pages.map((p) => p.rotation).join());
+    const W0 = await page.evaluate(() => S.doc.pages[0].w);
+    await page.evaluate(() => { for (const pg of [0, 1]) MARKS.add(MARKS.newMarkup("arrow", pg, [[100, 100], [200, 150]]), false); });
+    const marks = () => page.evaluate(() => MARKS.list.map((m) => [m.page, m.pts.map((q) => q.map((v) => Math.round(v * 10) / 10))]));
+    await tool("rotate"); await page.waitForSelector("#rotateDlg");
+    await page.check('#rotateDlg [value="odd"]');
+    await page.selectOption('#rotateDlg [name="angle"]', "270");
+    await page.click("#rotateDlg .td-ok"); await idle();
+    ok(await rots() === "270,0,270,0", "rotate: odd pages a quarter to the left → " + await rots());
+    const mk = await marks();
+    ok(JSON.stringify(mk.find((m) => m[0] === 0)[1]) === JSON.stringify([[100, W0 - 100], [150, W0 - 200]].map((q) => q.map((v) => Math.round(v * 10) / 10))) && JSON.stringify(mk.find((m) => m[0] === 1)[1]) === "[[100,100],[200,150]]", "rotate: the markup of a turned page turns with it (a quarter to the left), the other page's stays: " + JSON.stringify(mk));
+    ok(await page.evaluate(() => /Pages turned: 2/.test(document.querySelector("#toast").textContent)), "rotate: the message says 2 pages were turned (Pages turned: 2)");
+    await page.click("#btnUndo"); await idle();
+    ok(await rots() === "0,0,0,0", "rotate: ONE undo brings both pages back");
+    ok(JSON.stringify(await marks()) === JSON.stringify([[0, [[100, 100], [200, 150]]], [1, [[100, 100], [200, 150]]]]), "rotate: …and the markups too (the same undo): " + JSON.stringify(await marks()));
+    await tool("rotate"); await page.waitForSelector("#rotateDlg");
+    await page.fill('#rotateDlg [name="pages"]', "2-3");
+    ok(await page.isChecked('#rotateDlg [value="these"]'), "rotate: typing page numbers selects “These pages”");
+    await page.selectOption('#rotateDlg [name="angle"]', "180");
+    await page.click("#rotateDlg .td-ok"); await idle();
+    ok(await rots() === "0,180,180,0", "rotate: pages 2-3 half a turn → " + await rots());
+    await tool("rotate"); await page.waitForSelector("#rotateDlg");
+    await page.fill('#rotateDlg [name="pages"]', "9");
+    await page.click("#rotateDlg .td-ok");
+    ok(await waitFn(`!document.querySelector('#rotateDlg .err').hidden && /1 to 4/.test(document.querySelector('#rotateDlg .err').textContent)`) && await rots() === "0,180,180,0", "rotate: a page that does not exist → clear message, nothing turned");
+    await page.keyboard.press("Escape");
+    ok(await page.evaluate(() => !document.getElementById("rotateDlg")), "rotate: Esc closes the window");
+
+    // ---------------------------------------------------------------- PDF → pictures: only some pages
+    await tool("convert"); await page.waitForSelector("#convertDlg");
+    await page.check('#convertDlg [value="png"]');
+    await page.fill('#convertDlg [name="pages"]', "2, 4");
+    f = await download(() => page.click("#convertDlg .td-ok"));
+    ok(f.name === "demo-invoice-png.zip" && unzip(f.bytes).join() === "demo-invoice-2.png,demo-invoice-4.png", "PDF → pictures of pages 2 and 4 only: " + unzip(f.bytes).join(", "));
+    await tool("convert"); await page.waitForSelector("#convertDlg");
+    await page.check('#convertDlg [value="jpg"]');
+    await page.fill('#convertDlg [name="pages"]', "3");
+    f = await download(() => page.click("#convertDlg .td-ok"));
+    ok(f.name === "demo-invoice-3.jpg" && f.bytes[0] === 0xff && f.bytes[1] === 0xd8, "PDF → JPEG of page 3 alone: " + f.name);
+    await tool("convert"); await page.waitForSelector("#convertDlg");
+    await page.check('#convertDlg [value="png"]');
+    await page.fill('#convertDlg [name="pages"]', "5");
+    await page.click("#convertDlg .td-ok");
+    ok(await waitFn(`!document.querySelector('#convertDlg .err').hidden && /1 to 4/.test(document.querySelector('#convertDlg .err').textContent)`), "PDF → pictures: a page that does not exist → clear message");
+    await page.check('#convertDlg [value="txt"]');
+    f = await download(() => page.click("#convertDlg .td-ok"));
+    ok(f.name === "demo-invoice.txt", "the pages box is for pictures only: text still converts when it holds a wrong number");
+    await tool("convert"); await page.waitForSelector("#convertDlg");
+    await page.check('#convertDlg [value="png"]');
+    f = await download(() => page.click("#convertDlg .td-ok"));
+    ok(f.name === "demo-invoice-png.zip" && unzip(f.bytes).length === 4, "PDF → pictures with the box empty: every page (4)");
+
+    // ---------------------------------------------------------------- remove the password
+    await openFresh();
+    await tool("unlock");
+    ok(await waitFn(`/no password: there is nothing to remove/.test(document.querySelector("#toast").textContent)`), "remove the password: a PDF without one says so");
+    await tool("protect"); await page.waitForSelector("#protectDlg");
+    await page.fill('#protectDlg [name="pw"]', "open-sesame"); await page.fill('#protectDlg [name="pw2"]', "open-sesame");
+    f = await download(() => page.click("#protectDlg .td-ok"));
+    await page.evaluate(() => { S.dirty = false; });
+    await page.setInputFiles("#fileInput", { name: "locked.pdf", mimeType: "application/pdf", buffer: f.bytes });
+    await page.waitForSelector("#modal:not([hidden]) #modalInput:not([hidden])");
+    await page.fill("#modalInput", "open-sesame"); await page.click("#modalOk");
+    ok(await waitFn(`S.doc && S.doc.name === "locked.pdf" && S.doc.encrypted`), "a protected PDF opens with its password");
+    ok(await waitFn(`/no longer asks for it/.test(document.querySelector("#toast").textContent)`), "…and the person is told what is saved no longer asks for it");
+    await idle();
+    f = await download(() => tool("unlock"));
+    const ud = mupdf.Document.openDocument(f.bytes, "application/pdf");
+    ok(f.name === "locked (no password).pdf" && !ud.needsPassword() && /NORTHWIND/.test(textOf(f.bytes)), "Remove the password: a copy that opens with no password, text intact: " + f.name);
+    ok(!(await page.evaluate(() => S.dirty)), "…and the PDF open in the editor is unchanged");
+
+    // ---------------------------------------------------------------- text tools
+    await openFresh();
+    await tool("texttools"); await page.waitForSelector("#textToolsDlg");
+    ok(await page.evaluate(() => /NORTHWIND STUDIO/.test(document.querySelector("#textToolsDlg .tt-text").value)), "text tools: the text of the open PDF is there");
+    await page.fill("#textToolsDlg .tt-text", "Hello world. How are you?\n\nA second paragraph, with don't and well-known words.");
+    await waitFn(`document.querySelector("#textToolsDlg .tt-line").textContent.startsWith("Words: 13")`);
+    const stat = (k) => page.evaluate((k) => { for (const d of document.querySelectorAll("#textToolsDlg .tt-stats div")) if (d.querySelector("dt").textContent === k) return d.querySelector("dd").textContent; }, k);
+    ok(await stat("Words") === "13" && await stat("Sentences") === "3" && await stat("Paragraphs") === "2", "text tools: 13 words, 3 sentences, 2 paragraphs live as you type: " + [await stat("Words"), await stat("Sentences"), await stat("Paragraphs")].join("/"));
+    ok(/Words: 13 · Characters: \d+/.test(await page.textContent("#textToolsDlg .tt-line")), "text tools: the line under the box gives the words and characters");
+    await page.fill("#textToolsDlg .tt-goalin", "20");
+    ok(/Words to go: 7/.test(await page.textContent("#textToolsDlg .tt-goaltxt")), "text tools: word goal 20 → 7 to go");
+    await page.fill("#textToolsDlg .tt-find", "world");
+    ok(/Found: 1/.test(await page.textContent("#textToolsDlg .tt-found")), "text tools: one 'world'");
+    ok(await page.evaluate(() => [...document.querySelectorAll("#textToolsDlg .tt-limits li")].some((l) => /^X \(280\)/.test(l.textContent) && /Characters left/.test(l.textContent))), "text tools: length limits shown");
+    await page.click('#textToolsDlg [data-tab="case"]');
+    await page.click('#textToolsDlg [data-case="upper"]');
+    ok(await page.inputValue("#textToolsDlg .tt-text") === "HELLO WORLD. HOW ARE YOU?\n\nA SECOND PARAGRAPH, WITH DON'T AND WELL-KNOWN WORDS.", "text tools: UPPERCASE");
+    await page.click("#textToolsDlg .tt-undo");
+    ok((await page.inputValue("#textToolsDlg .tt-text")).startsWith("Hello world."), "text tools: Undo brings the text back");
+    await page.click('#textToolsDlg [data-case="snake"]');
+    ok((await page.inputValue("#textToolsDlg .tt-text")).split("\n")[0] === "hello_world_how_are_you", "text tools: snake_case, line by line");
+    await page.fill("#textToolsDlg .tt-text", "  Text   copied\u00A0from a PDF\nbroken in\nthe middle  \n\n\n\nNew\u200B paragraph  ");
+    await page.click('#textToolsDlg [data-tab="clean"]');
+    await page.check('#textToolsDlg [name="join"]');
+    await page.click("#textToolsDlg .tt-clean");
+    ok(await page.inputValue("#textToolsDlg .tt-text") === "Text copied from a PDF broken in the middle\n\nNew paragraph", "text tools: clean up (spaces, joined lines, one empty line, invisible characters): " + JSON.stringify(await page.inputValue("#textToolsDlg .tt-text")));
+    f = await download(() => page.click("#textToolsDlg .tt-save"));
+    ok(f.name === "demo-invoice.txt" && f.bytes.toString() === "Text copied from a PDF broken in the middle\n\nNew paragraph", "text tools: Save as .txt");
+    await page.keyboard.press("Escape");
+    ok(await page.evaluate(() => !document.getElementById("textToolsDlg")), "text tools: Esc closes the window");
 
     // ---------------------------------------------------------------- a PDF from pictures, then OCR
     const png = Buffer.from(await page.evaluate(async () => { const [im] = await call("toImages", "png", 200); return [...im.bytes]; }));

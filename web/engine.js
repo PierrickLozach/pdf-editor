@@ -966,11 +966,13 @@ export class Engine {
     let doc;
     try { doc = mupdf.Document.openDocument(data, "application/pdf"); }
     catch (e) { throw new EditError("This file could not be read as a PDF"); }
+    let encrypted = false;                   // it asked for a password: what is saved no longer does
     if (doc.needsPassword()) {
       if (!password) throw new EditError("PASSWORD_REQUIRED");
       if (!doc.authenticatePassword(password)) throw new EditError("WRONG_PASSWORD");
       data = doc.asPDF().saveToBuffer("decrypt,regenerate-id=no").asUint8Array().slice();
       doc = mupdf.Document.openDocument(data, "application/pdf");
+      encrypted = true;
     }
     let pdf = doc.asPDF();
     if (!pdf) throw new EditError("Not a PDF file");
@@ -997,7 +999,7 @@ export class Engine {
       const id = pdf.getTrailer().get("ID");
       if (id && id.isArray() && id.length === 2) fileId = [id.get(0).asByteString().slice(), id.get(1).asByteString().slice()];
     } catch (e) {}
-    const next = { name: name || "document.pdf", doc: pdf, version: head ? head[1] : null, fileId, tokens: [], undo: [], redo: [], fontRefs: new Map(),
+    const next = { name: name || "document.pdf", doc: pdf, version: head ? head[1] : null, fileId, encrypted, tokens: [], undo: [], redo: [], fontRefs: new Map(),
                    markups: marks.markups, scales: marks.scales,
                    embCache: new Map(), textCache: new Map() };
     let n;
@@ -1027,7 +1029,7 @@ export class Engine {
       const rot = p.getObject().getInheritable("Rotate");
       pages.push({ w: b[2] - b[0], h: b[3] - b[1], rotation: rot && !rot.isNull() ? ((rot.asNumber() % 360) + 360) % 360 : 0, v: s.tokens[i] });
     }
-    return { name: s.name, pages, canUndo: s.undo.length > 0, canRedo: s.redo.length > 0, step: s.steps || 0 };
+    return { name: s.name, pages, canUndo: s.undo.length > 0, canRedo: s.redo.length > 0, step: s.steps || 0, encrypted: !!s.encrypted };
   }
 
   _snapshot() {
@@ -2233,6 +2235,26 @@ export class Engine {
     } else {
       s.undo.pop();
       throw new EditError("Unknown page operation");
+    }
+    s.textCache = new Map();
+    await this._changed([]);
+    return this.info();
+  }
+
+  /** Turn several pages at once, as ONE step to undo: pages = page numbers (0-based), angle = 90, 180 or 270
+   *  (clockwise; 270 = a quarter to the left). The pages that are not listed stay as they are. */
+  async rotatePages(pages, angle) {
+    const s = this._need();
+    const n = s.doc.countPages(), a = Number(angle);
+    if (![90, 180, 270].includes(a)) throw new EditError("Choose a quarter turn to the right, to the left, or a half turn");
+    const list = [...new Set((pages || []).map(Number))].sort((x, y) => x - y);
+    if (!list.length || list.some((p) => !Number.isInteger(p) || p < 0 || p >= n)) throw new EditError("No such page");
+    this._checkpoint();
+    for (const pno of list) {
+      const pobj = s.doc.loadPage(pno).getObject();
+      const cur = pobj.getInheritable("Rotate");
+      pobj.put("Rotate", ((((cur && !cur.isNull() ? cur.asNumber() : 0) + a) % 360) + 360) % 360);
+      s.tokens[pno] = this._tok();
     }
     s.textCache = new Map();
     await this._changed([]);

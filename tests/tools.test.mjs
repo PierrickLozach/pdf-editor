@@ -70,6 +70,55 @@ const textOf = (bytes) => { const d = mupdf.Document.openDocument(bytes, "applic
   let threw = ""; try { e.protect("a,b,c,d"); } catch (er) { threw = er.message; }
   ok(/comma/.test(threw), "protect: a password with a comma is refused clearly");
 }
+// ---------------------------------------------------------------- remove the password (a PDF opened with its password is saved without it)
+{
+  const e = mk(); e.open(fx("demo-invoice.pdf"), "d.pdf");
+  ok(e.info().encrypted === false, "unlock: a PDF with no password says so");
+  const prot = e.protect("s3cret-pw", true, false);
+  const f = mk();
+  let threw = ""; try { f.open(prot, "p.pdf"); } catch (er) { threw = er.message; }
+  ok(threw === "PASSWORD_REQUIRED", "unlock: a protected PDF asks for its password");
+  threw = ""; try { f.open(prot, "p.pdf", "wrong"); } catch (er) { threw = er.message; }
+  ok(threw === "WRONG_PASSWORD", "unlock: a wrong password is refused");
+  const info = f.open(prot, "p.pdf", "s3cret-pw");
+  ok(info.encrypted === true && f.info().encrypted === true, "unlock: opened with the password, the PDF says it was protected (and still does after a change)");
+  const out = f.export(), d = mupdf.Document.openDocument(out, "application/pdf");
+  ok(!d.needsPassword() && /NORTHWIND/.test(textOf(out)) && d.countPages() === 1, "unlock: the saved copy opens with no password, text intact");
+  ok(!/\/Encrypt/.test(new TextDecoder("latin1").decode(out)), "unlock: no /Encrypt entry left in the file");
+  const g = mk(); g.open(fx("demo-invoice.pdf"), "d.pdf");
+  ok(g.info().encrypted === false, "unlock: an ordinary PDF is not 'protected'");
+}
+// ---------------------------------------------------------------- rotate several pages (one step)
+{
+  const e = mk(); e.open(fx("demo-invoice.pdf"), "d.pdf");
+  await e.pageOp("duplicate", 0); await e.pageOp("duplicate", 0);            // 3 pages
+  const sz = e.info().pages.map((p) => [p.w, p.h]);
+  const steps0 = e.info().step;
+  let info = await e.rotatePages([0, 2], 90);
+  ok(info.pages.map((p) => p.rotation).join() === "90,0,90", "rotate pages: pages 1 and 3 turned 90°, page 2 left alone");
+  ok(info.pages[0].w === sz[0][1] && info.pages[0].h === sz[0][0] && info.pages[1].w === sz[1][0], "rotate pages: the turned pages are now wide, the other not");
+  ok(info.step === steps0 + 1, "rotate pages: one step of history for all the pages");
+  info = await e.rotatePages([0, 1, 2], 270);
+  ok(info.pages.map((p) => p.rotation).join() === "0,270,0", "rotate pages: a quarter to the left (90 + 270 = back to 0; 0 + 270 = 270)");
+  info = await e.rotatePages([1], 180);
+  ok(info.pages[1].rotation === 90, "rotate pages: half a turn (270 + 180 = 90)");
+  e.undo(); e.undo(); e.undo();
+  ok(e.info().pages.every((p) => p.rotation === 0), "rotate pages: 3 undos bring every page back (one per change)");
+  const pix = e.render(0, 1);
+  ok(pix.w === Math.round(sz[0][0]) || Math.abs(pix.w - sz[0][0]) < 2, "rotate pages: the page is drawn the right way again after the undos");
+  let threw = ""; try { await e.rotatePages([0], 45); } catch (er) { threw = er.message; }
+  ok(/quarter/.test(threw), "rotate pages: an angle that is not a quarter turn is refused");
+  threw = ""; try { await e.rotatePages([7], 90); } catch (er) { threw = er.message; }
+  ok(/No such page/.test(threw), "rotate pages: a page that does not exist is refused");
+  threw = ""; try { await e.rotatePages([], 90); } catch (er) { threw = er.message; }
+  ok(/No such page/.test(threw), "rotate pages: no page at all is refused");
+  const r = e.info().step; try { await e.rotatePages([0], 45); } catch (er) {}
+  ok(e.info().step === r, "rotate pages: a refused change adds no history step");
+  // the saved file carries the rotation
+  await e.rotatePages([1], 90);
+  const d = mupdf.Document.openDocument(e.export(), "application/pdf");
+  ok(Math.abs(d.loadPage(1).getBounds()[2] - sz[1][1]) < 1, "rotate pages: the saved PDF has the page turned");
+}
 // ---------------------------------------------------------------- page numbers, watermark
 {
   const e = mk(); e.open(fx("demo-invoice.pdf"), "d.pdf");

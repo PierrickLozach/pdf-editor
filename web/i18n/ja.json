@@ -834,7 +834,74 @@
   "Sending the signature…": "署名を送信しています…",
   "The signature that came back is not a picture. Ask for a new signature.": "返ってきた署名は画像ではありません。署名をもう一度依頼してください。",
   "Check this signed PDF": "この署名済み PDF を確認してください",
-  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "この依頼は以前のバージョンの Quicktou.ch で署名されました。以前のバージョンは署名者のブラウザーから PDF 全体を送り返していました。信頼する前に、元の文書と比較してください（ツール › 改訂版を比較）。"
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "この依頼は以前のバージョンの Quicktou.ch で署名されました。以前のバージョンは署名者のブラウザーから PDF 全体を送り返していました。信頼する前に、元の文書と比較してください（ツール › 改訂版を比較）。",
+  "Text tools": "テキストツール",
+  "Type or paste a text. It stays on this device.": "テキストを入力または貼り付けてください。この端末の外には出ません。",
+  "The text of the open PDF is shown.": "開いている PDF のテキストを表示しています。",
+  "Count": "カウント",
+  "Change case": "大文字・小文字",
+  "Clean up": "整形",
+  "Word goal": "目標語数",
+  "How many times does a word or phrase appear?": "単語やフレーズの出現回数",
+  "Most used words (4 letters or more)": "よく使われる単語(4 文字以上)",
+  "Length limits": "文字数の上限",
+  "Programming cases (camelCase, snake_case…) work line by line.": "プログラミング用の形式(camelCase、snake_case など)は行ごとに適用されます。",
+  "Empty lines": "空行",
+  "Keep one between paragraphs": "段落の間に 1 行だけ残す",
+  "Remove them all": "すべて削除",
+  "Leave them as they are": "そのままにする",
+  "Clean up the text": "テキストを整形",
+  "Save as .txt": ".txt として保存",
+  "Copy the text": "テキストをコピー",
+  "Words": "単語数",
+  "Characters": "文字数",
+  "Text copied.": "テキストをコピーしました。",
+  "The browser did not allow copying. Select the text and copy it.": "ブラウザがコピーを許可しませんでした。テキストを選択してコピーしてください。",
+  "text": "テキスト",
+  "sec": "秒",
+  "min": "分",
+  "Remove invisible characters (zero-width spaces, soft hyphens)": "見えない文字を削除(幅ゼロのスペース、ソフトハイフン)",
+  "Straighten curly quotes and apostrophes": "カーブした引用符とアポストロフィを直線のものに置き換える",
+  "Join words split by a hyphen at the end of a line": "行末のハイフンで分割された単語をつなげる",
+  "Join the lines of a paragraph (text copied from a PDF)": "段落内の改行をつなげる(PDF からコピーしたテキスト)",
+  "Put everything on one line": "すべて 1 行にする",
+  "Replace several spaces and tabs by one space": "連続するスペースやタブを 1 つのスペースにする",
+  "Remove spaces at the start and end of lines": "行頭と行末のスペースを削除",
+  "UPPERCASE": "すべて大文字",
+  "lowercase": "すべて小文字",
+  "Title Case": "各単語の先頭を大文字",
+  "Sentence case": "文頭を大文字",
+  "Instagram caption": "Instagram のキャプション",
+  "LinkedIn post": "LinkedIn の投稿",
+  "Text message (one SMS)": "SMS(1 通)",
+  "Page title for search engines": "検索エンジン向けのページタイトル",
+  "Page description for search engines": "検索エンジン向けのページ説明",
+  "Characters without spaces": "スペースを除く文字数",
+  "Sentences": "文の数",
+  "Paragraphs": "段落数",
+  "Reading time": "読む時間",
+  "Speaking time": "話す時間",
+  "Rotate pages": "ページを回転",
+  "Every page": "すべてのページ",
+  "Odd pages (1, 3, 5…)": "奇数ページ(1、3、5…)",
+  "Even pages (2, 4, 6…)": "偶数ページ(2、4、6…)",
+  "These pages:": "これらのページ:",
+  "Turn": "回転",
+  "A quarter to the right (90° clockwise)": "右に 90°(時計回り)",
+  "A quarter to the left (90° anticlockwise)": "左に 90°(反時計回り)",
+  "Half a turn (180°)": "180° 回転",
+  "Rotate": "回転",
+  "This PDF has no password: there is nothing to remove.": "この PDF にはパスワードがないため、削除するものはありません。",
+  "no password": "パスワードなし",
+  "Saved without a password. The PDF open here is not changed.": "パスワードなしで保存しました。ここで開いている PDF は変更されていません。",
+  "Pages as pictures": "画像にするページ",
+  "For pictures: leave empty for every page, or type for example 1-3, 5, 8-": "画像の場合: 空欄ならすべてのページ。例: 1-3, 5, 8-",
+  "Turn every page, odd or even ones, or the pages you choose": "すべて、奇数、偶数、または選んだページを回転",
+  "Remove the password": "パスワードを削除",
+  "A copy that opens without asking for it": "パスワードを求められずに開けるコピーを作成",
+  "Count words, change the case, clean up copied text": "単語数のカウント、大文字・小文字の変換、コピーしたテキストの整形",
+  "This PDF had a password. What you save or download no longer asks for it.": "この PDF にはパスワードがありました。保存・ダウンロードしたファイルにはパスワードが付きません。",
+  "No page matches this choice.": "この選択に当てはまるページはありません。"
  },
  "patterns": [
   [
@@ -1192,6 +1259,30 @@
   [
    "Word and LibreOffice documents cannot be opened right now: {m}",
    "Word と LibreOffice の文書を現在開けません：{m}"
+  ],
+  [
+   "Words over the goal: {n}",
+   "目標を超えた語数: {n}"
+  ],
+  [
+   "Words to go: {n}",
+   "あと {n} 語"
+  ],
+  [
+   "Found: {n}",
+   "見つかった数: {n}"
+  ],
+  [
+   "Characters over: {n}",
+   "超過文字数: {n}"
+  ],
+  [
+   "Characters left: {n}",
+   "残り文字数: {n}"
+  ],
+  [
+   "Pages turned: {n}. You can undo it.",
+   "回転したページ: {n}。元に戻すこともできます。"
   ]
  ]
 }

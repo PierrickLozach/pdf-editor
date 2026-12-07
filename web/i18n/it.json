@@ -834,7 +834,74 @@
   "Sending the signature…": "Invio della firma…",
   "The signature that came back is not a picture. Ask for a new signature.": "La firma ricevuta non è un'immagine. Chiedi una nuova firma.",
   "Check this signed PDF": "Controlla questo PDF firmato",
-  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "Questa richiesta è stata firmata con una versione precedente di Quicktou.ch, che rimandava l'intero PDF dal browser del firmatario. Confrontalo con il tuo documento (Strumenti › Confronta revisioni) prima di farci affidamento."
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "Questa richiesta è stata firmata con una versione precedente di Quicktou.ch, che rimandava l'intero PDF dal browser del firmatario. Confrontalo con il tuo documento (Strumenti › Confronta revisioni) prima di farci affidamento.",
+  "Text tools": "Strumenti per il testo",
+  "Type or paste a text. It stays on this device.": "Scrivi o incolla un testo. Resta su questo dispositivo.",
+  "The text of the open PDF is shown.": "Viene mostrato il testo del PDF aperto.",
+  "Count": "Conta",
+  "Change case": "Cambia maiuscole",
+  "Clean up": "Pulisci",
+  "Word goal": "Obiettivo di parole",
+  "How many times does a word or phrase appear?": "Quante volte compare una parola o una frase?",
+  "Most used words (4 letters or more)": "Parole più usate (4 lettere o più)",
+  "Length limits": "Limiti di lunghezza",
+  "Programming cases (camelCase, snake_case…) work line by line.": "I formati di programmazione (camelCase, snake_case…) si applicano riga per riga.",
+  "Empty lines": "Righe vuote",
+  "Keep one between paragraphs": "Mantenerne una tra i paragrafi",
+  "Remove them all": "Rimuoverle tutte",
+  "Leave them as they are": "Lasciarle come sono",
+  "Clean up the text": "Pulisci il testo",
+  "Save as .txt": "Salva come .txt",
+  "Copy the text": "Copia il testo",
+  "Words": "Parole",
+  "Characters": "Caratteri",
+  "Text copied.": "Testo copiato.",
+  "The browser did not allow copying. Select the text and copy it.": "Il browser non ha consentito la copia. Seleziona il testo e copialo.",
+  "text": "testo",
+  "sec": "sec",
+  "min": "min",
+  "Remove invisible characters (zero-width spaces, soft hyphens)": "Rimuovi i caratteri invisibili (spazi a larghezza zero, trattini opzionali)",
+  "Straighten curly quotes and apostrophes": "Sostituisci virgolette e apostrofi tipografici con quelli dritti",
+  "Join words split by a hyphen at the end of a line": "Riunisci le parole spezzate da un trattino a fine riga",
+  "Join the lines of a paragraph (text copied from a PDF)": "Unisci le righe di un paragrafo (testo copiato da un PDF)",
+  "Put everything on one line": "Metti tutto su una sola riga",
+  "Replace several spaces and tabs by one space": "Sostituisci più spazi e tabulazioni con uno spazio",
+  "Remove spaces at the start and end of lines": "Rimuovi gli spazi a inizio e fine riga",
+  "UPPERCASE": "MAIUSCOLO",
+  "lowercase": "minuscolo",
+  "Title Case": "Ogni Parola Maiuscola",
+  "Sentence case": "Maiuscola a inizio frase",
+  "Instagram caption": "Didascalia Instagram",
+  "LinkedIn post": "Post di LinkedIn",
+  "Text message (one SMS)": "SMS (un messaggio)",
+  "Page title for search engines": "Titolo della pagina per i motori di ricerca",
+  "Page description for search engines": "Descrizione della pagina per i motori di ricerca",
+  "Characters without spaces": "Caratteri senza spazi",
+  "Sentences": "Frasi",
+  "Paragraphs": "Paragrafi",
+  "Reading time": "Tempo di lettura",
+  "Speaking time": "Tempo di parlato",
+  "Rotate pages": "Ruota le pagine",
+  "Every page": "Tutte le pagine",
+  "Odd pages (1, 3, 5…)": "Pagine dispari (1, 3, 5…)",
+  "Even pages (2, 4, 6…)": "Pagine pari (2, 4, 6…)",
+  "These pages:": "Queste pagine:",
+  "Turn": "Rotazione",
+  "A quarter to the right (90° clockwise)": "Un quarto di giro a destra (90° in senso orario)",
+  "A quarter to the left (90° anticlockwise)": "Un quarto di giro a sinistra (90° in senso antiorario)",
+  "Half a turn (180°)": "Mezzo giro (180°)",
+  "Rotate": "Ruota",
+  "This PDF has no password: there is nothing to remove.": "Questo PDF non ha una password: non c'è nulla da rimuovere.",
+  "no password": "senza password",
+  "Saved without a password. The PDF open here is not changed.": "Salvato senza password. Il PDF aperto qui non è stato modificato.",
+  "Pages as pictures": "Pagine come immagini",
+  "For pictures: leave empty for every page, or type for example 1-3, 5, 8-": "Per le immagini: lascia vuoto per tutte le pagine o scrivi ad esempio 1-3, 5, 8-",
+  "Turn every page, odd or even ones, or the pages you choose": "Ruota tutte le pagine, quelle dispari, quelle pari o quelle scelte",
+  "Remove the password": "Rimuovi la password",
+  "A copy that opens without asking for it": "Una copia che si apre senza chiederla",
+  "Count words, change the case, clean up copied text": "Conta le parole, cambia le maiuscole, pulisci il testo copiato",
+  "This PDF had a password. What you save or download no longer asks for it.": "Questo PDF aveva una password. Ciò che salvi o scarichi non la chiederà più.",
+  "No page matches this choice.": "Nessuna pagina corrisponde a questa scelta."
  },
  "patterns": [
   [
@@ -1192,6 +1259,30 @@
   [
    "Word and LibreOffice documents cannot be opened right now: {m}",
    "Al momento non è possibile aprire documenti Word e LibreOffice: {m}"
+  ],
+  [
+   "Words over the goal: {n}",
+   "Parole oltre l'obiettivo: {n}"
+  ],
+  [
+   "Words to go: {n}",
+   "Parole mancanti: {n}"
+  ],
+  [
+   "Found: {n}",
+   "Trovate: {n}"
+  ],
+  [
+   "Characters over: {n}",
+   "Caratteri in eccesso: {n}"
+  ],
+  [
+   "Characters left: {n}",
+   "Caratteri rimasti: {n}"
+  ],
+  [
+   "Pages turned: {n}. You can undo it.",
+   "Pagine ruotate: {n}. Puoi annullare."
   ]
  ]
 }

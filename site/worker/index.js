@@ -24,7 +24,7 @@ const KINDS = {
 };
 const EVENTS = new Set(["pdf_opened", "pdf_saved", "pdf_downloaded", "pdf_created", "text_edited", "tool_used", "lib_loaded", "pro_shown", "pro_activated",
   "doc_opened", "doc_saved", "doc_downloaded", "doc_created", "doc_retry", "doc_failed"]);
-const TOOLS = new Set(["sign", "redact", "ocr", "split", "convert", "protect", "numbers", "watermark", "reduce", "image", "add", "erase", "find", "delete", "batch", "smartredact", "compare", "forms", "addfield", "docedit", "checkbox", "imagemove"]);
+const TOOLS = new Set(["sign", "redact", "ocr", "split", "convert", "protect", "numbers", "watermark", "reduce", "image", "add", "erase", "find", "delete", "batch", "smartredact", "compare", "forms", "addfield", "docedit", "checkbox", "imagemove", "rotate", "unlock", "texttools"]);
 const SIZES = new Set(["<1MB", "1-10MB", "10-50MB", "50MB+"]);
 const DOCTYPES = new Set(["docx", "dotx", "odt", "ott"]);          // the kind of Word or LibreOffice file opened
 const DOCFORMATS = new Set(["docx", "odt", "pdf"]);                 // what a document was downloaded as

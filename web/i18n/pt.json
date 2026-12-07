@@ -834,7 +834,74 @@
   "Sending the signature…": "Enviando a assinatura…",
   "The signature that came back is not a picture. Ask for a new signature.": "A assinatura recebida não é uma imagem. Peça uma nova assinatura.",
   "Check this signed PDF": "Confira este PDF assinado",
-  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "Esta solicitação foi assinada com uma versão anterior do Quicktou.ch, que devolvia o PDF inteiro a partir do navegador de quem assinou. Compare-o com o seu documento (Ferramentas › Comparar revisões) antes de confiar nele."
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "Esta solicitação foi assinada com uma versão anterior do Quicktou.ch, que devolvia o PDF inteiro a partir do navegador de quem assinou. Compare-o com o seu documento (Ferramentas › Comparar revisões) antes de confiar nele.",
+  "Text tools": "Ferramentas de texto",
+  "Type or paste a text. It stays on this device.": "Escreva ou cole um texto. Ele fica neste dispositivo.",
+  "The text of the open PDF is shown.": "O texto do PDF aberto é mostrado.",
+  "Count": "Contar",
+  "Change case": "Mudar maiúsculas",
+  "Clean up": "Limpar",
+  "Word goal": "Meta de palavras",
+  "How many times does a word or phrase appear?": "Quantas vezes uma palavra ou frase aparece?",
+  "Most used words (4 letters or more)": "Palavras mais usadas (4 letras ou mais)",
+  "Length limits": "Limites de tamanho",
+  "Programming cases (camelCase, snake_case…) work line by line.": "Os formatos de programação (camelCase, snake_case…) são aplicados linha por linha.",
+  "Empty lines": "Linhas vazias",
+  "Keep one between paragraphs": "Manter uma entre os parágrafos",
+  "Remove them all": "Remover todas",
+  "Leave them as they are": "Deixar como estão",
+  "Clean up the text": "Limpar o texto",
+  "Save as .txt": "Salvar como .txt",
+  "Copy the text": "Copiar o texto",
+  "Words": "Palavras",
+  "Characters": "Caracteres",
+  "Text copied.": "Texto copiado.",
+  "The browser did not allow copying. Select the text and copy it.": "O navegador não permitiu copiar. Selecione o texto e copie.",
+  "text": "texto",
+  "sec": "s",
+  "min": "min",
+  "Remove invisible characters (zero-width spaces, soft hyphens)": "Remover caracteres invisíveis (espaços de largura zero, hifens opcionais)",
+  "Straighten curly quotes and apostrophes": "Trocar aspas e apóstrofos curvos por retos",
+  "Join words split by a hyphen at the end of a line": "Juntar palavras divididas por hífen no fim da linha",
+  "Join the lines of a paragraph (text copied from a PDF)": "Juntar as linhas de um parágrafo (texto copiado de um PDF)",
+  "Put everything on one line": "Colocar tudo em uma só linha",
+  "Replace several spaces and tabs by one space": "Trocar vários espaços e tabulações por um só espaço",
+  "Remove spaces at the start and end of lines": "Remover espaços no início e no fim das linhas",
+  "UPPERCASE": "MAIÚSCULAS",
+  "lowercase": "minúsculas",
+  "Title Case": "Cada Palavra Em Maiúscula",
+  "Sentence case": "Maiúscula no início da frase",
+  "Instagram caption": "Legenda do Instagram",
+  "LinkedIn post": "Publicação do LinkedIn",
+  "Text message (one SMS)": "Mensagem de texto (um SMS)",
+  "Page title for search engines": "Título da página para mecanismos de busca",
+  "Page description for search engines": "Descrição da página para mecanismos de busca",
+  "Characters without spaces": "Caracteres sem espaços",
+  "Sentences": "Frases",
+  "Paragraphs": "Parágrafos",
+  "Reading time": "Tempo de leitura",
+  "Speaking time": "Tempo de fala",
+  "Rotate pages": "Girar páginas",
+  "Every page": "Todas as páginas",
+  "Odd pages (1, 3, 5…)": "Páginas ímpares (1, 3, 5…)",
+  "Even pages (2, 4, 6…)": "Páginas pares (2, 4, 6…)",
+  "These pages:": "Estas páginas:",
+  "Turn": "Giro",
+  "A quarter to the right (90° clockwise)": "Um quarto de volta para a direita (90° no sentido horário)",
+  "A quarter to the left (90° anticlockwise)": "Um quarto de volta para a esquerda (90° no sentido anti-horário)",
+  "Half a turn (180°)": "Meia volta (180°)",
+  "Rotate": "Girar",
+  "This PDF has no password: there is nothing to remove.": "Este PDF não tem senha: não há nada a remover.",
+  "no password": "sem senha",
+  "Saved without a password. The PDF open here is not changed.": "Salvo sem senha. O PDF aberto aqui não foi alterado.",
+  "Pages as pictures": "Páginas a converter em imagens",
+  "For pictures: leave empty for every page, or type for example 1-3, 5, 8-": "Para imagens: deixe vazio para todas as páginas ou digite, por exemplo, 1-3, 5, 8-",
+  "Turn every page, odd or even ones, or the pages you choose": "Gire todas as páginas, as ímpares, as pares ou as que escolher",
+  "Remove the password": "Remover a senha",
+  "A copy that opens without asking for it": "Uma cópia que abre sem pedi-la",
+  "Count words, change the case, clean up copied text": "Contar palavras, mudar maiúsculas, limpar texto copiado",
+  "This PDF had a password. What you save or download no longer asks for it.": "Este PDF tinha senha. O que você salvar ou baixar não vai mais pedi-la.",
+  "No page matches this choice.": "Nenhuma página corresponde a esta escolha."
  },
  "patterns": [
   [
@@ -1192,6 +1259,30 @@
   [
    "Word and LibreOffice documents cannot be opened right now: {m}",
    "Não é possível abrir documentos do Word e LibreOffice agora: {m}"
+  ],
+  [
+   "Words over the goal: {n}",
+   "Palavras acima da meta: {n}"
+  ],
+  [
+   "Words to go: {n}",
+   "Palavras restantes: {n}"
+  ],
+  [
+   "Found: {n}",
+   "Encontradas: {n}"
+  ],
+  [
+   "Characters over: {n}",
+   "Caracteres a mais: {n}"
+  ],
+  [
+   "Characters left: {n}",
+   "Caracteres restantes: {n}"
+  ],
+  [
+   "Pages turned: {n}. You can undo it.",
+   "Páginas giradas: {n}. Você pode desfazer."
   ]
  ]
 }

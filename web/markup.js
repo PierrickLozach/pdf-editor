@@ -321,6 +321,29 @@
     MK.hist.undo.push({ kind: "eng", diff });
     MK.hist.redo.length = 0;
   };
+  /** A markup turned a quarter clockwise on a page that was h points high: (x, y) -> (h - y, x). */
+  const turnMarkup = (m, h) => {
+    const rot = (q) => [Math.round((h - q[1]) * 100) / 100, q[0]];
+    m.pts = m.pts.map(rot);
+    if (m.strokes) m.strokes = m.strokes.map((st) => st.map(rot));
+    if (m.type === "note" || m.type === "text") { const b = bbox(m); m.pts = m.type === "note" ? [[b[0], b[1]]] : [[b[0], b[1]], [b[2], b[3]]]; }
+  };
+  /** Several pages turned at once (Tools > Rotate pages): turns = [{page, quarters, w, h}] with the size the page had
+   *  before. Every markup follows its page, as one change to undo. Called before applyInfo. */
+  MK.pagesRotated = (turns) => {
+    if (!MK.list.length) return;
+    const before = snapMap(), bs = scaleSnap();
+    const by = new Map(turns.map((x) => [x.page, x]));
+    for (const m of MK.list) {
+      const x = by.get(m.page);
+      if (!x) continue;
+      let { w, h } = x;
+      for (let k = 0; k < x.quarters; k++) { turnMarkup(m, h); [w, h] = [h, w]; }
+    }
+    MK._pendingDiff = diffOf(before, bs);
+    for (const d of MK._pendingDiff) { if (d.scales) MK.emit({ t: "scales", scales: MK.scales }); else if (d.a) MK.emit({ t: "put", m: d.a }); else MK.emit({ t: "del", id: d.id }); }
+    sendEngine();
+  };
   /** Pages deleted, moved, added or turned: the markups follow their page. Called before applyInfo. */
   MK.pagesChanged = (op, i, to, sizes) => {
     if (!MK.list.length) return;
@@ -334,12 +357,7 @@
         else if (i > to && m.page >= to && m.page < i) m.page++;
       } else if (op === "blank") { if (m.page > i) m.page++; }
       else if (op === "duplicate") { if (m.page > i) m.page++; else if (m.page === i) keep.push({ ...clone(m), id: uid(), page: i + 1 }); }
-      else if (op === "rotate" && m.page === i && sizes) {          // turned a quarter clockwise: (x, y) -> (h - y, x)
-        const h = sizes.h, rot = (q) => [Math.round((h - q[1]) * 100) / 100, q[0]];
-        m.pts = m.pts.map(rot);
-        if (m.strokes) m.strokes = m.strokes.map((st) => st.map(rot));
-        if (m.type === "note" || m.type === "text") { const b = bbox(m); m.pts = m.type === "note" ? [[b[0], b[1]]] : [[b[0], b[1]], [b[2], b[3]]]; }
-      }
+      else if (op === "rotate" && m.page === i && sizes) turnMarkup(m, sizes.h);          // turned a quarter clockwise
       keep.push(m);
     }
     MK.list = keep;

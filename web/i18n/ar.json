@@ -834,7 +834,74 @@
   "Sending the signature…": "جارٍ إرسال التوقيع…",
   "The signature that came back is not a picture. Ask for a new signature.": "التوقيع الذي وصل ليس صورة. اطلب توقيعًا جديدًا.",
   "Check this signed PDF": "تحقّق من ملف PDF الموقّع هذا",
-  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "وُقّع هذا الطلب بإصدار سابق من Quicktou.ch كان يعيد ملف PDF كاملًا من متصفح الموقّع. قارنه بمستندك (الأدوات › مقارنة المراجعات) قبل الاعتماد عليه."
+  "This request was signed with an earlier version of Quicktou.ch, which sent back the whole PDF from the signer's browser. Compare it with your document (Tools › Compare revisions) before relying on it.": "وُقّع هذا الطلب بإصدار سابق من Quicktou.ch كان يعيد ملف PDF كاملًا من متصفح الموقّع. قارنه بمستندك (الأدوات › مقارنة المراجعات) قبل الاعتماد عليه.",
+  "Text tools": "أدوات النص",
+  "Type or paste a text. It stays on this device.": "اكتب نصًا أو الصقه. يبقى على هذا الجهاز.",
+  "The text of the open PDF is shown.": "يظهر نص ملف PDF المفتوح.",
+  "Count": "العدّ",
+  "Change case": "تغيير حالة الأحرف",
+  "Clean up": "تنظيف",
+  "Word goal": "هدف عدد الكلمات",
+  "How many times does a word or phrase appear?": "كم مرة تظهر كلمة أو عبارة؟",
+  "Most used words (4 letters or more)": "الكلمات الأكثر استخدامًا (4 أحرف أو أكثر)",
+  "Length limits": "حدود الطول",
+  "Programming cases (camelCase, snake_case…) work line by line.": "صيغ البرمجة (camelCase وsnake_case…) تُطبَّق سطرًا بسطر.",
+  "Empty lines": "الأسطر الفارغة",
+  "Keep one between paragraphs": "إبقاء سطر واحد بين الفقرات",
+  "Remove them all": "إزالتها كلها",
+  "Leave them as they are": "تركها كما هي",
+  "Clean up the text": "تنظيف النص",
+  "Save as .txt": "حفظ بصيغة .txt",
+  "Copy the text": "نسخ النص",
+  "Words": "الكلمات",
+  "Characters": "الأحرف",
+  "Text copied.": "تم نسخ النص.",
+  "The browser did not allow copying. Select the text and copy it.": "لم يسمح المتصفح بالنسخ. حدّد النص وانسخه.",
+  "text": "نص",
+  "sec": "ث",
+  "min": "د",
+  "Remove invisible characters (zero-width spaces, soft hyphens)": "إزالة الأحرف غير المرئية (المسافات عديمة العرض، الواصلات الاختيارية)",
+  "Straighten curly quotes and apostrophes": "استبدال علامات الاقتباس والفواصل العليا المنحنية بمستقيمة",
+  "Join words split by a hyphen at the end of a line": "ضمّ الكلمات المقسومة بواصلة في نهاية السطر",
+  "Join the lines of a paragraph (text copied from a PDF)": "دمج أسطر الفقرة (نص منسوخ من ملف PDF)",
+  "Put everything on one line": "وضع كل شيء في سطر واحد",
+  "Replace several spaces and tabs by one space": "استبدال عدة مسافات وعلامات جدولة بمسافة واحدة",
+  "Remove spaces at the start and end of lines": "إزالة المسافات في بداية الأسطر ونهايتها",
+  "UPPERCASE": "أحرف كبيرة",
+  "lowercase": "أحرف صغيرة",
+  "Title Case": "أول حرف من كل كلمة كبير",
+  "Sentence case": "حرف كبير في بداية الجملة",
+  "Instagram caption": "تعليق إنستغرام",
+  "LinkedIn post": "منشور لينكدإن",
+  "Text message (one SMS)": "رسالة نصية (رسالة SMS واحدة)",
+  "Page title for search engines": "عنوان الصفحة لمحركات البحث",
+  "Page description for search engines": "وصف الصفحة لمحركات البحث",
+  "Characters without spaces": "الأحرف بدون مسافات",
+  "Sentences": "الجمل",
+  "Paragraphs": "الفقرات",
+  "Reading time": "وقت القراءة",
+  "Speaking time": "وقت الكلام",
+  "Rotate pages": "تدوير الصفحات",
+  "Every page": "كل الصفحات",
+  "Odd pages (1, 3, 5…)": "الصفحات الفردية (1، 3، 5…)",
+  "Even pages (2, 4, 6…)": "الصفحات الزوجية (2، 4، 6…)",
+  "These pages:": "هذه الصفحات:",
+  "Turn": "الدوران",
+  "A quarter to the right (90° clockwise)": "ربع دورة لليمين (90° مع عقارب الساعة)",
+  "A quarter to the left (90° anticlockwise)": "ربع دورة لليسار (90° عكس عقارب الساعة)",
+  "Half a turn (180°)": "نصف دورة (180°)",
+  "Rotate": "تدوير",
+  "This PDF has no password: there is nothing to remove.": "لا توجد كلمة مرور في ملف PDF هذا: لا شيء لإزالته.",
+  "no password": "بدون كلمة مرور",
+  "Saved without a password. The PDF open here is not changed.": "تم الحفظ بدون كلمة مرور. لم يتغيّر ملف PDF المفتوح هنا.",
+  "Pages as pictures": "الصفحات كصور",
+  "For pictures: leave empty for every page, or type for example 1-3, 5, 8-": "للصور: اتركه فارغًا لكل الصفحات، أو اكتب مثلًا 1-3, 5, 8-",
+  "Turn every page, odd or even ones, or the pages you choose": "دوّر كل الصفحات أو الفردية أو الزوجية أو التي تختارها",
+  "Remove the password": "إزالة كلمة المرور",
+  "A copy that opens without asking for it": "نسخة تُفتح دون طلبها",
+  "Count words, change the case, clean up copied text": "عدّ الكلمات وتغيير حالة الأحرف وتنظيف النص المنسوخ",
+  "This PDF had a password. What you save or download no longer asks for it.": "كان هذا الملف محميًا بكلمة مرور. ما تحفظه أو تنزّله لن يطلبها بعد الآن.",
+  "No page matches this choice.": "لا توجد صفحة تطابق هذا الاختيار."
  },
  "patterns": [
   [
@@ -1192,6 +1259,30 @@
   [
    "Word and LibreOffice documents cannot be opened right now: {m}",
    "تعذّر فتح مستندات Word وLibreOffice حاليًا: {m}"
+  ],
+  [
+   "Words over the goal: {n}",
+   "كلمات تتجاوز الهدف: {n}"
+  ],
+  [
+   "Words to go: {n}",
+   "الكلمات المتبقية: {n}"
+  ],
+  [
+   "Found: {n}",
+   "المطابقات: {n}"
+  ],
+  [
+   "Characters over: {n}",
+   "أحرف زائدة: {n}"
+  ],
+  [
+   "Characters left: {n}",
+   "الأحرف المتبقية: {n}"
+  ],
+  [
+   "Pages turned: {n}. You can undo it.",
+   "الصفحات المدوَّرة: {n}. يمكنك التراجع عن ذلك."
   ]
  ]
 }
