@@ -362,6 +362,9 @@ Disallow: /app/*.js$
 Disallow: /app/*.json$
 Disallow: /app/*.wasm$
 Disallow: /app/edentext/
+# the two licence files the legal pages link to may be read (they carry noindex), so they are not 'Blocked by robots.txt'
+Allow: /app/edentext/licenses.txt
+Allow: /app/edentext/SOURCE.txt
 Disallow: /api/
 Disallow: /lib/
 Content-signal: search=yes, ai-train=no, use=reference
@@ -447,7 +450,10 @@ rules.append("/app/edentext/assets/*\n  Cache-Control: public, max-age=31536000,
 rules.append("/app/vendor/*\n  Cache-Control: public, max-age=31536000, immutable\n")
 rules.append("/app/fonts/*.ttf\n  Cache-Control: public, max-age=31536000, immutable\n")
 rules.append("/assets/*\n  Cache-Control: public, max-age=86400\n")
-rules.append("/.well-known/*\n  Content-Type: text/plain; charset=utf-8\n")
+rules.append("/.well-known/*\n  Content-Type: text/plain; charset=utf-8\n  X-Robots-Tag: noindex\n")
+# licence and source files are linked from the legal pages but are not search results (Search Console: one reason less)
+for _f in ("/app/LICENSE.txt", "/app/edentext/licenses.txt", "/app/edentext/SOURCE.txt"):
+    rules.append(f"{_f}\n  X-Robots-Tag: noindex\n")
 # the library can be used from other websites: its files only (code, WebAssembly engine, fonts), read-only
 rules.append("/lib/*\n  ! Cross-Origin-Resource-Policy\n  Cross-Origin-Resource-Policy: cross-origin\n  Access-Control-Allow-Origin: *\n"
              "  Cache-Control: public, max-age=3600\n")

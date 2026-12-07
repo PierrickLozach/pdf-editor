@@ -36,6 +36,23 @@ async function run(name) {
       await c0.close();
     }
 
+    // ---------------------------------------------------------------- what Search Console must not list (lessons of 12/2026)
+    {
+      const hd = (r) => r.headers.get("x-robots-tag") || "";
+      const robots = await (await fetch(BASE + "/robots.txt")).text();
+      ok(/^Allow: \/app\/edentext\/licenses\.txt$/m.test(robots) && /^Allow: \/app\/edentext\/SOURCE\.txt$/m.test(robots), "robots.txt lets the two licence files be read (not 'Blocked by robots.txt')");
+      ok(/^Disallow: \/app\/edentext\/$/m.test(robots), "robots.txt keeps the rest of the word processor closed");
+      for (const f of ["/app/edentext/licenses.txt", "/app/edentext/SOURCE.txt", "/app/LICENSE.txt", "/.well-known/security.txt"]) {
+        const r = await fetch(BASE + f);
+        ok(r.status === 200 && /noindex/.test(hd(r)), `${f}: readable, X-Robots-Tag noindex`);
+      }
+      for (const f of ["/write", "/write/", "/write/edentext/SOURCE.txt"]) {
+        const r = await fetch(BASE + f, { redirect: "manual" });
+        ok(r.status === 410, `${f}: 410 Gone, not a redirect`);
+      }
+      for (const f of ["/", "/fr/", "/guides", "/app/"]) ok(!/noindex/.test(hd(await fetch(BASE + f))), `${f}: no noindex header`);
+    }
+
     // ---------------------------------------------------------------- English visitor
     const en = await browser.newContext({ locale: "en-US", viewport: { width: 1360, height: 900 } });
     let p = watch(await en.newPage());

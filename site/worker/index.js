@@ -435,8 +435,12 @@ const site = {
     } catch (e) {
       return new Response(null, { status: 204 });                 // counting must never get in the way
     }
-    // Word and LibreOffice documents open in the one editor (/app/); /write/ was their own page for a day
-    if (url.pathname === "/write" || url.pathname.startsWith("/write/")) return Response.redirect(new URL("/app/", url).href, 301);
+    // Word and LibreOffice documents open in the one editor (/app/); /write/ was their own page for a day (23 Nov 2026).
+    // It answers 410 Gone, not a redirect: Search Console lists a redirecting address as "Page with redirect" for good
+    // (and its validation can never pass), while a removed page drops out of the index and the report.
+    if (url.pathname === "/write" || url.pathname.startsWith("/write/"))
+      return new Response("Gone. Word and LibreOffice documents now open in the editor: https://quicktou.ch/app/\n", { status: 410,
+        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600", "X-Robots-Tag": "noindex" } });
     // the word processor is shown inside the editor; opened on its own it would be EdenText's full app
     // (its own storage, none of the editor's file handling): back to the editor
     if ((url.pathname === "/app/edentext/" || url.pathname === "/app/edentext/index.html") && request.headers.get("Sec-Fetch-Dest") === "document")

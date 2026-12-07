@@ -3,7 +3,7 @@
 // Access, as in Chrome and Edge), then Firefox and WebKit (downloads), and a phone:
 //  - nothing is requested from another site, no Content-Security-Policy violation, no script error
 //  - the word processor is only loaded once a document is opened; its AI assistant and dictation are off,
-//    the frame gets no microphone; opened on its own it goes back to /app/; the old /write/ goes to /app/
+//    the frame gets no microphone; opened on its own it goes back to /app/; the old /write/ answers 410 Gone
 //  - open a .docx (fictional fixture), type, Save writes into the same file; Recent files reopens it
 //  - the unsaved copy: after a reload, its line in Recent files brings the changes back
 //  - a .odt from the file input; Download copy as Word, LibreOffice and PDF
@@ -70,8 +70,10 @@ async function chromiumRun() {
   watch(ctx, page, errs, outside);
   page.on("dialog", (d) => d.accept());
   try {
-    await page.goto(SITE + "/write/");
-    ok(new URL(page.url()).pathname === "/app/", "the old /write/ address opens the editor");
+    for (const old of ["/write", "/write/", "/write/edentext/SOURCE.txt"]) {
+      const r = await fetch(SITE + old, { redirect: "manual" });
+      ok(r.status === 410 && /noindex/.test(r.headers.get("x-robots-tag") || ""), `the old ${old} address is gone (410, noindex): no redirect for Search Console to list`);
+    }
     await page.goto(SITE + "/app/edentext/");
     ok(new URL(page.url()).pathname === "/app/", "the word processor opened on its own goes back to the editor");
     const cfg = await page.evaluate(() => fetch("/app/edentext/edentext.config.json").then((r) => r.json()));
