@@ -38,6 +38,7 @@
 !/tests/pw/langmenu.pw.mjs
 !/tests/pw/i18n.pw.mjs
 !/tests/pw/security.pw.mjs
+!/tests/pw/forms.pw.mjs
 !/tests/pw/shots.mjs
 !/tests/pw/package.json
 site/node_modules/

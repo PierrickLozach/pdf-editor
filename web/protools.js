@@ -251,7 +251,7 @@
   let formHint = null;
   PT.decorate = async (i, el, layer) => {
     if (PT.cmp) drawCompare(i, el, layer);
-    if (!SHOW) return;                                               // form fields are a Pro feature
+    // filling in a form is free for everyone (adding new fields stays Pro: PT.addField)
     const p = S.doc.pages[i], v = p.v;
     let list = fieldCache.get(v);
     if (!list) {
@@ -262,7 +262,7 @@
     if (S.doc.pages[i] !== p || el.dataset.spansV !== v + "@" + S.zoom) return;
     if (list.length && formHint !== S.doc.name) {
       formHint = S.doc.name;
-      toast(t("This PDF has a form: click a field to fill it in.") + (window.PRO && !PRO.has("forms") ? " (Pro)" : ""), false, 7000);
+      toast(t("This PDF has a form: click a field to fill it in."), false, 7000);
     }
     for (const f of list) {
       if (f.readOnly) continue;
@@ -275,7 +275,7 @@
     }
   };
   async function fill(i, f, box) {
-    if (S.tool !== "edit" || !(await need("forms"))) return;
+    if (S.tool !== "edit") return;
     if (f.type === "checkbox" || f.type === "radiobutton") {
       await busy(async () => applyInfo(await call("setField", i, f.id, !f.checked)));
       return;

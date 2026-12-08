@@ -287,7 +287,7 @@ body.has-doc #docName { min-width: 0; }
 .rd-tips li { margin: 4px 0; }
 
 /* ---------- active content notice ---------- */
-#activeBar { margin: 0; border-radius: 0; border-width: 0 0 1px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; padding: 8px 14px; }
+#activeBar { position: sticky; top: 0; left: 0; z-index: 30; margin: 0; border-radius: 0; border-width: 0 0 1px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; padding: 8px 14px; }
 #activeBar[hidden] { display: none; }
 #activeBar .ab-text { flex: 1 1 320px; }
 #activeBar button { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--fg); font: inherit; cursor: pointer; }

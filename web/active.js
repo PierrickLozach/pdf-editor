@@ -15,7 +15,7 @@
     if (!b) {
       b = el(`<div id="activeBar" class="warnbox" role="alert" hidden><span class="ab-text"></span>
         <button class="primary ab-remove">${t("Remove it")}</button> <button class="ab-keep">${t("Keep it")}</button></div>`);
-      document.getElementById("viewer").before(b);
+      document.getElementById("viewer").prepend(b);   // inside the viewer: a flex item of #main would squeeze the pages
       b.querySelector(".ab-remove").onclick = () => A.remove(true);
       b.querySelector(".ab-keep").onclick = () => { A.keep = true; b.hidden = true; toast(t("Kept: the saved PDF will still contain it.")); };
     }
