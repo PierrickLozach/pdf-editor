@@ -115,8 +115,9 @@
       const fileIn = d.querySelector(".sig-file"), up = d.querySelector(".sig-preview.up");
       fileIn.onchange = async () => { up.textContent = ""; upload = null; const f = fileIn.files[0]; if (!f) return; try { upload = await fromPicture(f); } catch (e) {} if (upload) { upload.className = "sig-canvas"; up.appendChild(upload); } else up.textContent = t("This picture could not be read."); };
       // saved ones
-      for (const b of d.querySelectorAll(".sig-use")) b.onclick = () => { choice = list[+b.dataset.i]; d.querySelector(".td-ok").click(); };
-      for (const b of d.querySelectorAll(".sig-del")) b.onclick = () => { list.splice(+b.dataset.i, 1); keep(list); b.closest(".sig-item").remove(); };
+      // each button keeps its own signature (indexes shift once one is forgotten)
+      for (const b of d.querySelectorAll(".sig-use")) { const s = list[+b.dataset.i]; b.onclick = () => { choice = s; d.querySelector(".td-ok").click(); }; }
+      for (const b of d.querySelectorAll(".sig-del")) { const s = list[+b.dataset.i]; b.onclick = () => { const k = list.indexOf(s); if (k >= 0) list.splice(k, 1); keep(list); b.closest(".sig-item").remove(); }; }
       SIGN._pick = () => ({ tab, drawnCanvas: drawn ? cropped(pad) : null, name: nameIn.value.trim(), upload, choice, ink: ink(), keep: d.querySelector(".sig-keep").checked });
     });
     if (!v) return;
@@ -127,7 +128,8 @@
     else canvas = v.upload;
     if (!canvas && !png) return toast(v.tab === "draw" ? t("Draw your signature first") : v.tab === "type" ? t("Type your name first") : t("Choose a picture of your signature first"), true);
     let blob, w, h;
-    if (png) { blob = await (await fetch(png)).blob(); const b = await createImageBitmap(blob); w = b.width; h = b.height; b.close(); }
+    // decoded here, not with fetch(): the editor's CSP (connect-src) does not allow data: addresses
+    if (png) { const raw = atob(png.slice(png.indexOf(",") + 1)), u8 = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u8[i] = raw.charCodeAt(i); blob = new Blob([u8], { type: "image/png" }); const bm = await createImageBitmap(blob); w = bm.width; h = bm.height; bm.close(); }
     else {
       ({ blob } = await bytesOf(canvas)); w = canvas.width; h = canvas.height;
       if (v.keep) { const url = canvas.toDataURL("image/png"); if (url.length < 400000) keep([{ png: url, time: Date.now() }, ...saved().filter((s) => s.png !== url)]); }

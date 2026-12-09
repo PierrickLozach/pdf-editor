@@ -81,6 +81,27 @@ async function run(name, engine) {
     await waitFn(`PLACE.active`); await page.keyboard.press("Enter");
     await waitFn(`!PLACE.active`);
     ok((await page.evaluate(() => JSON.parse(localStorage.getItem("pdfe.signatures") || "[]").length)) === 2, "two signatures remembered");
+    // a saved signature: one click places it (it was blocked by the CSP: fetch() of a data: address)
+    const v0 = viol.length;
+    await tool("sign");
+    await page.waitForSelector("#signDlg .sig-use");
+    await page.click("#signDlg .sig-use >> nth=1");
+    ok(await waitFn(`S.tool === "image" && S.image && S.image.signature && S.image.w > 10`, 8000), "a saved signature → placed like an image");
+    ok(viol.length === v0, "no CSP violation using a saved signature" + (viol.length > v0 ? `: ${viol.slice(v0).join(", ")}` : ""));
+    await page.mouse.click(...await pageXY(300, 450));      // inside the window (600 pt is below it at this zoom)
+    await waitFn(`PLACE.active`, 5000); await page.keyboard.press("Enter");
+    ok(await waitFn(`!PLACE.active && S.tool === "edit"`, 8000), "saved signature added once");
+    // forget the first one, then use the one that was second: the right one is placed
+    const want = await page.evaluate(() => JSON.parse(localStorage.getItem("pdfe.signatures"))[1].png);
+    await tool("sign");
+    await page.waitForSelector("#signDlg .sig-del");
+    await page.click("#signDlg .sig-del >> nth=0");
+    ok((await page.evaluate(() => JSON.parse(localStorage.getItem("pdfe.signatures")).length)) === 1, "forget a signature: one left");
+    await page.click("#signDlg .sig-use");
+    await waitFn(`S.tool === "image" && S.image && S.image.signature`, 8000);
+    const size = await page.evaluate(() => S.image.blob.size);
+    ok(size === Math.floor((want.length - want.indexOf(",") - 1) * 3 / 4) - (want.endsWith("==") ? 2 : want.endsWith("=") ? 1 : 0), "after forgetting one, the clicked signature is the one placed");
+    await page.keyboard.press("Escape"); await waitFn(`S.tool === "edit"`, 3000);
     await page.evaluate(() => S.dirty = false);
 
     // ---------------------------------------------------------------- redact: a word everywhere + an area
