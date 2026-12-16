@@ -28,7 +28,7 @@ const calls = new Map();
 let engineReady = null;
 function startEngine() {
   engineReady = new Promise((resolve, reject) => {
-    try { engineWorker = new Worker("worker.js?v=ba247d1ff6", { type: "module" }); }
+    try { engineWorker = new Worker("worker.js?v=742402024b", { type: "module" }); }
     catch (e) { reject(new Error("This browser cannot run the editor (no module workers). Please update it.")); return; }
     const failed = (msg) => reject(new Error("The PDF engine failed to start" + (msg ? ": " + msg : "") + ". Reload the page, or try an up-to-date Chrome, Edge, Firefox or Safari."));
     const timer = setTimeout(() => failed("it took too long"), 60000);
@@ -870,13 +870,64 @@ function ptFromEvent(el, e) {
   return { x: (e.clientX - r.left) / S.zoom, y: (e.clientY - r.top) / S.zoom };
 }
 
+/* ---------------------------------------------------------------- Add text: preview of where it goes */
+// While the Add text tool is on, a see-through box follows the pointer: the exact place, height and
+// size the new text will have. Its baseline snaps to the baseline of a line nearby (and its start to a
+// line's start), so a click lands in line with the form's labels. Alt: no snapping.
+const ADD_SNAP_PX = 6;
+const addBaseDy = (size) => lineBox(size, 0.905, -0.212);          // top of the box -> baseline, as committed
+function addSnap(pi, p, free) {
+  const d = S.addDefaults, z = S.zoom, pg = S.doc && S.doc.pages[pi];
+  const r = { x: p.x, y: p.y, snapY: false, snapX: false };
+  if (free || !pg) return r;
+  const spans = S.spans[pg.v];
+  if (!spans) { if (!addSnap.loading) addSnap.loading = call("pageText", pi).then((s) => { S.spans[pg.v] = s; }).catch(() => {}).finally(() => { addSnap.loading = null; }); return r; }
+  const base = p.y + addBaseDy(d.size);
+  let best = ADD_SNAP_PX / z, by = null, bx = null, bestX = ADD_SNAP_PX / z;
+  for (const s of spans) {
+    if (!s.text.trim() || !s.origin || !s.displayDir || Math.abs(s.displayDir[0] - 1) > 0.01) continue;
+    const dy = Math.abs(s.origin[1] - base);
+    if (dy < best) { best = dy; by = s.origin[1]; }
+    const dx = Math.abs(s.origin[0] - p.x);
+    if (dx < bestX) { bestX = dx; bx = s.origin[0]; }
+  }
+  if (by !== null) { r.y = by - addBaseDy(d.size); r.snapY = true; }
+  if (bx !== null) { r.x = bx; r.snapX = true; }
+  return r;
+}
+function addGhostHide() { $$(".addghost").forEach((g) => g.remove()); }
+function addGhostShow(el, pi, e) {
+  const layer = $(".layer", el);
+  let g = $(".addghost", layer);
+  if (!g) {
+    addGhostHide();
+    g = document.createElement("div");
+    g.className = "addghost";
+    g.innerHTML = '<span class="ag-t">Abc</span><i class="ag-base"></i>';
+    layer.appendChild(g);
+  }
+  const d = S.addDefaults, z = S.zoom, q = addSnap(pi, ptFromEvent(el, e), e.altKey);
+  Object.assign(g.style, { left: q.x * z + "px", top: q.y * z + "px", fontSize: d.size * z + "px", color: d.color,
+    fontWeight: d.bold ? "bold" : "normal", fontStyle: d.italic ? "italic" : "normal" });
+  $(".ag-base", g).style.top = addBaseDy(d.size) * z + "px";
+  g.classList.toggle("snap-y", q.snapY);
+  g.classList.toggle("snap-x", q.snapX);
+  return q;
+}
+
 function bindLayer(el, i) {
   const layer = $(".layer", el);
+  layer.addEventListener("pointermove", e => {
+    if (S.tool !== "add" || !S.doc || e.pointerType === "touch" || e.target.closest(".editbox, #editorBar")) { if (S.tool !== "add" || e.target.closest(".editbox")) addGhostHide(); return; }
+    addGhostShow(el, i, e);
+  });
+  layer.addEventListener("pointerleave", () => addGhostHide());
   layer.addEventListener("pointerdown", e => {
     if (e.button !== 0 || e.target.closest(".editbox")) return;
     if (S.tool === "add") {
       e.preventDefault();
-      const p = ptFromEvent(el, e);
+      const p = addSnap(i, ptFromEvent(el, e), e.altKey);     // where the preview showed it
+      addGhostHide();
       setTimeout(() => startAdd(i, p.x, p.y), 0);
       return;
     }

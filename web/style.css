@@ -84,6 +84,16 @@ body.show-boxes .span { outline: 1px dashed rgba(37,99,235,.35); }
 .hit { position: absolute; background: rgba(255, 213, 0, .38); border-radius: 2px; pointer-events: none; mix-blend-mode: multiply; }
 .hit.current { background: rgba(255, 128, 0, .55); outline: 2px solid #ff8000; }
 .rubber { position: absolute; border: 1.5px dashed var(--blue); background: rgba(37,99,235,.08); pointer-events: none; }
+/* Add text: see-through preview of the new text, following the pointer */
+.addghost { position: absolute; z-index: 9; pointer-events: none; line-height: 1.2; white-space: pre; padding: 0 1px;
+  font-family: "Liberation Sans", Arial, Helvetica, sans-serif; outline: 1.5px dashed rgba(37,99,235,.7); outline-offset: 0;
+  background: rgba(37,99,235,.08); border-radius: 1px; }
+.addghost .ag-t { opacity: .38; }
+.addghost::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 1.5px; background: var(--blue); }
+.addghost .ag-base { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid rgba(37,99,235,.55); }
+.addghost.snap-y .ag-base { left: -40px; right: -40px; border-top: 1px solid #16a34a; }
+.addghost.snap-x::before { background: #16a34a; top: -12px; bottom: -12px; }
+body:not(.tool-add) .addghost { display: none; }
 .rubber.erase { border-color: var(--accent); background: rgba(255,255,255,.85); }
 
 /* ---------- inline editor ---------- */
