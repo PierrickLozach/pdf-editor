@@ -74,6 +74,7 @@ body.tool-add .page .layer, body.tool-erase .page .layer, body.tool-image .page 
 body:not(.tool-edit) .spans { pointer-events: none; }
 body:not(.tool-edit) .spans .span { display: none; }
 .span { position: absolute; border-radius: 2px; cursor: text; }
+body.tool-edit .span:not(.locked):not(.cbox) { cursor: move; }   /* a text can be dragged to move it (a click still edits it) */
 body.tool-edit .span.cbox { cursor: pointer; }
 body.tool-edit .span.cbox:hover { outline: 1.5px solid rgba(37,99,235,.55); background: rgba(37,99,235,.08); }
 .span:hover { outline: 1.5px solid rgba(37,99,235,.75); background: rgba(37,99,235,.06); }
