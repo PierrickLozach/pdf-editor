@@ -41,6 +41,7 @@ p { margin: 0 0 1em; }
 .site-footer a { color: var(--muted); text-decoration: none; }
 .site-footer a:hover { color: var(--fg); text-decoration: underline; }
 .site-footer .copy { margin-inline-start: auto; }
+.site-footer .support-link::before { content: "\2665"; color: var(--accent); margin-inline-end: 5px; }
 
 /* ---------- buttons, forms ---------- */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--border);

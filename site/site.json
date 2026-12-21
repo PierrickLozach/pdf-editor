@@ -39,6 +39,9 @@
   "pro": {
     "visible": false
   },
+  "sponsor": {
+    "url": ""
+  },
   "ads": {
     "client": "ca-pub-8712505359897234",
     "slot": "",

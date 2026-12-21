@@ -52,6 +52,9 @@ ADS_MODE = ADS.get("consent", "open-source")
 if ADS_VERIFY and not re.fullmatch(r"ca-pub-\d{10,20}", ADS["client"]): sys.exit("site.json: ads.client must look like ca-pub-1234567890123456")
 if ADS_VERIFY and ADS_MODE not in ("open-source", "google"): sys.exit('site.json: ads.consent must be "open-source" or "google"')
 if ADS_ON and not re.fullmatch(r"\d{6,20}", str(ADS["slot"])): sys.exit("site.json: ads.slot must be the ad unit's number (data-ad-slot)")
+# Support link: shown once site.json sponsor.url is set (GitHub Sponsors page); pages switch with <!-- sponsor:on/off -->
+SPONSOR = str(cfg.get("sponsor", {}).get("url", "")).strip()
+if SPONSOR and not re.fullmatch(r"https://github\.com/sponsors/[A-Za-z0-9-]+", SPONSOR): sys.exit("site.json: sponsor.url must look like https://github.com/sponsors/<user>")
 ADS_TEXT = json.loads((ROOT / "site" / "i18n" / "ads.json").read_text())
 
 def blocks(text):
@@ -61,6 +64,7 @@ def blocks(text):
     on = bool(cfg.get("business", {}).get("registered"))
     text = re.sub(r"[ \t]*<!-- business:(on|off) -->\n?(.*?)[ \t]*<!-- /business:\1 -->\n?", lambda m: m.group(2) if (m.group(1) == "on") == on else "", text, flags=re.S)
     text = re.sub(r"[ \t]*<!-- ads:(on|off) -->\n?(.*?)[ \t]*<!-- /ads:\1 -->\n?", lambda m: m.group(2) if (m.group(1) == "on") == ADS_ON else "", text, flags=re.S)
+    text = re.sub(r"[ \t]*<!-- sponsor:(on|off) -->\n?(.*?)[ \t]*<!-- /sponsor:\1 -->\n?", lambda m: m.group(2) if (m.group(1) == "on") == bool(SPONSOR) else "", text, flags=re.S)
     text = re.sub(r"<!-- consent:(open-source|google) -->(.*?)<!-- /consent:\1 -->", lambda m: m.group(2) if m.group(1) == ADS_MODE else "", text, flags=re.S)
     return text
 
@@ -172,7 +176,7 @@ def _meta_of(l, slug):
 def fill(text, l, raw=False):
     vals = {"name": T[l]["site_name"], "root": root_of(l), "updated": date_in(l), "url": cfg["url"], "source": cfg["source"], "host": cfg["host"],
             "guidesroot": local_root(l, "guides"),
-            "publisher.name": cfg["publisher"]["name"], "publisher.email": cfg["publisher"]["email"],
+            "sponsor": SPONSOR, "publisher.name": cfg["publisher"]["name"], "publisher.email": cfg["publisher"]["email"],
             **{"seller." + k: str(v) for k, v in seller().items()}}
     return re.sub(r"\{\{([a-z.]+)\}\}", lambda m: vals[m.group(1)] if raw else html.escape(vals[m.group(1)]), text if raw else blocks(text))
 
@@ -254,7 +258,7 @@ LAYOUT = """<!doctype html>
 {body}
 <footer class="site-footer"><div class="wrap">
   <nav aria-label="{t_footer_legal}">
-    <a href="/app/">{t_nav_editor}</a><a href="{root}about">{t_footer_about}</a><a href="{root}contact">{t_footer_contact}</a><a href="{guidesroot}guides">{t_footer_guides}</a><a href="{guidesroot}whats-new">{t_footer_whatsnew}</a><a href="{root}privacy">{t_footer_privacy}</a><a href="{root}cookies">{t_footer_cookies}</a><a href="{root}terms">{t_footer_terms}</a>{sales_link}<a href="{root}legal">{t_footer_legal}</a>{ads_settings}<a href="/developers" lang="en">{t_footer_developers}</a><a href="{source}">{t_footer_source}</a>
+    <a href="/app/">{t_nav_editor}</a><a href="{root}about">{t_footer_about}</a><a href="{root}contact">{t_footer_contact}</a><a href="{guidesroot}guides">{t_footer_guides}</a><a href="{guidesroot}whats-new">{t_footer_whatsnew}</a><a href="{root}privacy">{t_footer_privacy}</a><a href="{root}cookies">{t_footer_cookies}</a><a href="{root}terms">{t_footer_terms}</a>{sales_link}<a href="{root}legal">{t_footer_legal}</a>{ads_settings}<a href="/developers" lang="en">{t_footer_developers}</a><a href="{source}">{t_footer_source}</a>{sponsor_link}
   </nav>
   <span class="copy">© <span id="year"></span> {publisher} · {t_footer_free}</span>
 </div></footer>
@@ -304,6 +308,7 @@ for l in LANGS:
                              page=slug, root=root_of(l), globe=GLOBE, options=options, body=filled, source=html.escape(cfg["source"]),
                              publisher=html.escape(cfg["publisher"]["name"]),
                              sales_link=f'<a href="{root_of(l)}sales">{words["t_footer_sales"]}</a>' if PRO_VISIBLE else "",
+                             sponsor_link=f'<a href="{html.escape(SPONSOR)}" rel="noopener" class="support-link">{words["t_footer_support"]}</a>' if SPONSOR else "",
                              ads_head=ads_head(l), jsonld=jsonld(l, slug, meta, path, filled), ogtype="article" if meta.get("type") == "article" else "website",
                              guidesroot=local_root(l, "guides"), ads_settings=f'<a href="{root_of(l)}cookies" id="ccSettings">{html.escape(ADS_TEXT[l]["cookie_settings"])}</a>' if ADS_ON else "", **words)
         if ADS_ON and slug == "index":                    # the one ad: on the home page, between the toolbox and the developers section
